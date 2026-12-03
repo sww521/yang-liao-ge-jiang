@@ -32,8 +32,8 @@
 | `assets/textures/` | 蓬松羊三视图参考（`fluffy-sheep-turnaround-front/side/back.webp`，设计参考，不是模型）；三只羊立绘（第一关场景**不用**，只保留在工程里）；主界面图 |
 | `assets/models/` | **不存在**——真实 3D 模型还没做，模型到位后放 `assets/models/fluffy-sheep/` |
 | `assets/docs/` | `character-design.md`（三只羊定稿）、`fluffy-sheep-3d-model-spec.md`（蓬松羊建模规格）、`windows-setup.md`（Windows 操作指南） |
-| `build-templates/wechatgame/` | 微信小游戏构建模板（`game.json` 竖屏 + `project.config.json`，AppID 是占位符 `wx0000000000000000`，**不能用于正式构建**，须换成你自己的真实 AppID） |
-| `tools/verify/` | `sweep.mjs`（10 关扫测，99/99：69 原有 + 30 新增混合帧率等价）、`sweep-level1.mjs`（第一关扫测，46/46）、`greybox-check.mjs`（第一关灰盒审计，73/73，2026-12-03 第三轮新增 HUD 审计） |
+| `build-templates/wechatgame/` | 微信小游戏构建模板（`game.json` 竖屏 + `project.config.json`，AppID `wx0000000000000000`，仅本地工程；公开仓库为占位符） |
+| `tools/verify/` | `sweep.mjs`（10 关扫测，99/99：69 原有 + 30 新增混合帧率等价）、`sweep-level1.mjs`（第一关扫测，46/46）、`greybox-check.mjs`（第一关灰盒审计，79/79，第三轮新增 HUD 审计、第四轮新增 PauseButton 隐藏与 retry 重建审计）、`retry-check.mjs`（重试按钮 Node 级检查，23/23，第四轮新增） |
 
 ## 4. 蓬松羊 3D 建模规格
 
@@ -50,7 +50,7 @@
 1. 装 Cocos Creator **3.8.x**（工程写的是 3.8.6）。
 2. 打开工程文件夹 `yang-liao-ge-jiang/`，等编辑器重存场景。
 3. 打开 `level1-first-stubborn.scene`，检查 GameController 的 `useFirstLevel` 已打勾，点运行试玩第一关。
-4. 菜单 → 项目 → 构建发布 → 平台选微信小游戏 → AppID 填你自己的真实 AppID（仓库里是占位符 `wx0000000000000000`，不能用）→ 构建。
+4. 菜单 → 项目 → 构建发布 → 平台选微信小游戏 → AppID `wx0000000000000000`（仅本地工程；公开仓库是占位符，不能直接构建）→ 构建。
 5. 微信开发者工具导入构建产物 `build/wechatgame/`（不是 Cocos 工程文件夹），编译、真机试玩。
 
 > **2026-12-03 新增：2.5D 实施方案见 `assets/docs/2.5d-plan.md`**——场景可打开性审计（本轮重做）、
@@ -70,7 +70,7 @@
 | 特效 | `EffectsController` 是文字节点占位（💨/⭐/🪵），正式 3D 粒子还没做 |
 | 关卡元素生成 | **2026-12-03 落地已改成 3D 几何体**：`LevelLoader` 在运行时按数据生成几何体（每段地形一块浮岛盒子、终点旗高于地面时加土坡、木箱 68³ 立方体、弹簧底座+弹簧圈圆柱、旗杆圆柱+旗面方块、石柱/压力板/盐块/剪毛站/陷阱/传送门也都备好了），不再是文字标签占位。⚠️ 生成用的 `primitive` / `Mesh.assignPrimitive` / `builtin-standard` API 名字未经编辑器实测，只集中在 `primitive-factory.ts` 一个文件里，第一次打开报错只改它 |
 | 触摸方向换算 | **2026-12-03 落地已修**：原来直接拿屏幕像素拖动向量当逻辑方向（单位混用 bug，满蓄力只拖 260 像素）；现在走相机反投影换算（`screen-mapping.ts`），蓄力长度按逻辑单位算。注意：2.5D 方案初版的“X 1.33、Y 0.5”是错的，实测羊附近 X 约 0.55、Y 约 0.74 逻辑单位/像素，45° 斜拖到逻辑里约 51.2°；满蓄力约需拖 283–474 屏幕像素（看角度），真机上要重新验手感。**2026-12-03 第二轮又改了两处**：① `GameController.onTouchEnd` 不再用最后一次 TOUCH_MOVE 的 power，改按松手最终坐标重算拖动长度和蓄力（`game-state.ts` 的 `computeReleaseInput`，快甩/松手位置变化时才对）；② 换算不再写死 720×1280，改用 `view.getVisibleSize()` 的真实可见尺寸（`screen-mapping.ts` 参数化，默认 720×1280 兼容旧测试）；`getLocation()` 返回的是 OpenGL 坐标（设计分辨率点坐标，原点左下），不是屏幕像素，已按 Cocos 官方 API 文档核对。真机核对清单见 §10，设备验证仍未做 |
-| 微信构建 | 没构建过；构建模板在 `build-templates/wechatgame/`，AppID 已填 |
+| 微信构建 | 没构建过；构建模板在 `build-templates/wechatgame/`，AppID 已填（仅本地工程） |
 
 ## 7. 还没完成的功能清单
 
@@ -310,3 +310,67 @@
 1. **把电脑上旧的工程文件夹整个删掉**，解压新发的包重新导入（不要只覆盖几个文件——编辑器上次打开时可能已经把丢类的场景重存过，旧文件夹里的场景文件不可信）。
 2. 打开 `level1-first-stubborn.scene`，看 Console：`Missing class` 与 `Script ... is missing or invalid` 的红错应当清零；`CCFloat / CCBoolean` 的黄警告应当消失；只剩 `Importer version is lower than asset` 这类重导入警告可以不管。
 3. 再按 §10.5 拍两张运行截图（静态 + 冲刺中），确认浮岛、羊球体、木箱、弹簧、土坡旗与 HUD 都显示出来。
+
+## 13. 第一关运行前收尾（第四轮，2026-12-03 晚）
+
+不改核心玩法、不加新关卡。本轮三件事：ChargeBar 补填充图、PauseButton 藏起来、RetryButton 重试逻辑补完。
+
+### 13.1 ChargeBar 填充图（资源 + 绑定）
+
+- **问题**：`ChargeBar` 的 `barSprite` 是空的，`progress` 值能正常流动，但填充条看不见。
+- **做法**：新增 `assets/resources/white.png`（64×64 纯白 PNG，PIL 生成）+ `white.png.meta`（新 UUID `091340d74aeb46b099f4fc1201e3af9d`，格式照抄现有贴图 `.meta`：`ver 2.2.0` / `importer image` / `userData.type sprite`，无 `subMetas`——编辑器导入时自动生成 SpriteFrame，和现有贴图一样）。
+- **绑定**：`HUDController.onLoad()` 里 `resources.load('white', SpriteFrame, ...)`，拿到后赋给 `chargeBar.barSprite`。只在 `barSprite` 为空时补，编辑器里以后指了别的图就不再覆盖；加载失败也不阻断，最坏回到原来“进度跑、填充看不见”的状态。
+- **为什么不写进场景 JSON**：场景里编一个 SpriteFrame UUID 就是悬空引用（第三轮已踩过同类坑，见 §12.2），所以走运行时加载。
+- **验证**：Node 级已验——`retry-check.mjs` 断言 `resources.load` 走了 `'white'` 且 `barSprite` 被赋值。**编辑器里填充条是不是真的显示出来，未验证**：打开场景运行第一关，拉一下蓄力，看蓄力条有没有白色填充跟着涨。
+
+### 13.2 PauseButton（隐藏，不编暂停行为）
+
+- 工程里没有暂停逻辑，之前按钮摆在那儿看着可点、点了没反应。本轮把场景里 `PauseButton` 节点的 `_active` 改成 `false`（只改一个标志位，不动组件与绑定），藏起来了。
+- 文档与代码里注明：暂停功能未实现；要做暂停再定方案，不要只把按钮放出来。
+- 灰盒审计同步改了：除 PauseButton 外全部节点须激活，另加一项断言 PauseButton 确实是隐藏的。
+
+### 13.3 RetryButton（点击回调端到端核查 + 一个真缺口）
+
+- **接线已通（代码级）**：`GameController.onLoad()` → `hud.bindRetry(() => this.retry())`；`HUDController.onLoad()` 在重试按钮的 Button 上注册 `CLICK` → `onRetry`。onLoad 先后顺序不影响：`bindRetry` 只存回调，点击时才读。
+- **真缺口（已修）**：旧 `retry()` 只复位了位置/power/phase，没有重建关卡——上一局撞碎的木箱不会恢复，`launches` 也不清零（下一局赢了星数会被上一局拖低：`launches=2` 时赢了只给 2 星）。现在 `retry()` 直接走 `loadLevel(1)`：`LevelLoader.build` 先 destroy 上一局的全部几何体再重建，木箱/弹簧/旗子全部恢复；`launches`、`power`、`riskWarned`、phase、相机、HUD 一并回到初始状态；羊毛形态保留（`loadLevel` 不碰 `wool`）；`dragging` 与 `sprintTime` 也清掉，避免蓄力中途点重试后旧触摸事件还残留。
+- **Node 级测试（新增）**：`tools/verify/retry-check.mjs`（`npm run test:retry`），用 `cc-mock.cjs` 把编译后的组件在 Node 里跑起来：模拟一次真实冲刺（触摸开始→移动→松手→跑 5 帧）后点重试，**23/23 通过**：冲刺中点重试回出生点、power/launches 清零、phase 回 observe、旧 stepper 已清、关卡重建（`build` 计数 +1）、相机 snap 回 197、蓄力条归零；结算后点重试 launches 清零；蓄力中途点重试后残留的 TOUCH_END 不再起新冲刺。`retry()` 的重建要求同时写进了灰盒审计（静态审计：断言 `retry()` 调了 `loadLevel(1)` 并清 `dragging`/`sprintTime`）。
+- **仍未验证**：编辑器里按钮能不能点中、点下去有没有反应——Node 测试跑的是组件逻辑，不是编辑器点击。须在编辑器里点一次重试确认（见 §13.6）。
+
+### 13.4 改动文件清单
+
+- 新增：`assets/resources/white.png` + `white.png.meta`（新 UUID，全工程 35 个 `.meta`，0 重复）；`tools/verify/retry-check.mjs`（23 项重试检查）；`tools/verify/cc-mock.cjs`（`cc` 最小 Node 桩，仅测试用）。
+- 修改：`assets/scripts/components/HUDController.ts`（onLoad 动态加载 white 补 barSprite）；`assets/scripts/components/GameController.ts`（`retry()` 走 `loadLevel(1)` + 清 dragging/sprintTime）；`assets/scenes/level1-first-stubborn.scene`（PauseButton `_active=false`）；`tools/typecheck/cc.d.ts`（补 `ProgressBar.barSprite` 与 `resources.load` 声明，仅供本机 tsc）；`tools/verify/greybox-check.mjs`（73→79 项：PauseButton 隐藏审计、white 资源审计、retry 重建静态审计）；`package.json`（新增 `test:retry` 脚本；`version` 仍是 3.8.6）；`README.md`、`DELIVERY-LEVEL1.md`（本节）。
+- 未动：`assets/docs/2.5d-plan.md`（本轮无内容变化）。
+- 公开版副本：`PUBLIC-README-NOTE.md`（状态更新到第四轮）。
+
+### 13.5 AppID 表述统一
+
+- 三处统一口径：**仓库只提供占位符**。本地工程 `project.config.json` 里的真实 AppID 只在本地工程里用；公开仓库 `github.com/sww521/yang-liao-ge-jiang` 里是占位符 `wx0000000000000000`，**不能直接构建、不能当正式配置用**。
+- 本轮改动：`README.md`（构建步骤与模板表各加“仅本地工程”）、`DELIVERY-LEVEL1.md`（构建模板表、构建步骤、微信构建状态行各加“仅本地工程；公开仓库为占位符”）、`PUBLIC-README-NOTE.md`（状态更新到第四轮，测试计数更新）。
+
+### 13.6 测试结果（本机 Node 模拟与文件校验，不是编辑器运行）
+
+- `tsc --noEmit`：通过
+- `npm test`：99/99
+- `node tools/verify/sweep-level1.mjs`：46/46
+- `node tools/verify/greybox-check.mjs`：79/79（原 73 项 + 6 项新增）
+- `npm run test:retry`：23/23（新增）
+- 获胜窗口：未动物理代码，与第三轮基线一致（未重跑逐项 diff——本轮没改 `physics.ts` / `sprint-stepper.ts` / `game-state.ts`，只改了 `retry()` 的调用路径；`retry()` 走的 `loadLevel` 与原来 `loadLevel` 共用同一份代码）。
+
+### 13.7 尚未完成（未验证，须编辑器/真机）
+
+1. **首要未验证（与 §12.5 相同）**：编辑器里 6 个脚本类是否认出来、红错是否清零、第一关实际运行截图。**本机无编辑器，产不出真实运行截图，也没有伪造。**
+2. ChargeBar 填充条编辑器里是否真的显示（§13.1 末尾的步骤）。
+3. 重试按钮编辑器里实际点击（§13.3 末尾）：点一下是否回出生点、木箱是否恢复、蓄力条是否清零。
+4. 盲拉问题仍未定（§10.6 第 2 条）：出生点看不见木箱，等用户定方案。
+5. `view` / `primitive` / `resources.load` API 未经编辑器实测（只集中在 `cc.d.ts` 与 `primitive-factory.ts` / `HUDController.ts` 各一处，报错只改对应处）。
+6. 正式 3D 模型仍缺（几何体原型）；暂停功能未实现（按钮已藏）；触摸取消无 Node 测试；`getLocation()` 原点与 `getVisibleOrigin()` 的关系须真机核对。
+
+### 13.8 Windows 下一步操作说明
+
+1. 把电脑上旧的工程文件夹整个删掉，解压新发的包重新导入（不要只覆盖几个文件——编辑器上次打开时可能已经把丢类的场景重存过）。
+2. 打开 `level1-first-stubborn.scene`，看 Console：`Missing class` 与 `Script ... is missing or invalid` 的红错应当清零（§12 的修复）；`CCFloat / CCBoolean` 的黄警告应当消失；只剩 `Importer version is lower than asset` 这类重导入警告可以不管。
+3. 点运行：确认浮岛、羊球体、木箱、弹簧、土坡旗都显示出来；拉一下蓄力，确认蓄力条有白色填充跟着涨（§13.1）；确认右上角没有暂停按钮（§13.2）。
+4. 冲一次，撞碎木箱（或输一局），点重试：确认羊回出生点、木箱恢复了、蓄力条清零（§13.3）。
+5. 按 §10.5 拍两张运行截图（静态 + 冲刺中）发回来。
+6. 再做 §10.4 的真机核对清单，对盲拉（§10.6 第 2 条）定方案，都确认后再走微信构建。

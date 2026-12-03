@@ -44,7 +44,9 @@ for (const o of scene) {
 }
 check('0 悬空 __id__ 引用', dangling === 0, `${dangling} 处悬空`);
 const nodes = scene.filter((o) => o.__type__ === 'cc.Node');
-check('全部节点 _active=true', nodes.every((n) => n._active === true));
+// PauseButton 故意隐藏（第四轮：没有暂停功能，不留可点无用的按钮），其余节点须激活
+check('除 PauseButton 外全部节点 _active=true', nodes.every((n) => n._name === 'PauseButton' || n._active === true));
+check('PauseButton 已隐藏（_active=false，无暂停功能）', nodes.find((n) => n._name === 'PauseButton')?._active === false);
 check('全部节点无零缩放', nodes.every((n) => {
     const s = n._scale;
     return !s || (s.x !== 0 && s.y !== 0 && s.z !== 0);
@@ -155,7 +157,12 @@ check('ResultLabel 有 Label 组件', nodeHas('ResultLabel', 'cc.Label'));
 check('ChargeBar 有 ProgressBar 组件', nodeHas('ChargeBar', 'cc.ProgressBar'));
 const bar = compOf('ChargeBar', 'cc.ProgressBar');
 check('ChargeBar 进度初始 0', bar && bar.progress === 0);
-note('ChargeBar 的 barSprite 为空：没有可用的白底贴图资源，不编 SpriteFrame UUID；进度值能正常流动，可见填充条须在编辑器里指一张贴图（DELIVERY §11）。');
+// 第四轮：ChargeBar 填充图改为运行时动态加载 assets/resources/white.png，
+// 场景里仍不编 SpriteFrame UUID；资源文件与 HUDController 的加载调用都在这里核对
+import { existsSync } from 'node:fs';
+check('ChargeBar 填充图资源存在（assets/resources/white.png）', existsSync('assets/resources/white.png'));
+check('ChargeBar 填充图有 .meta（UUID 由编辑器导入生成 SpriteFrame）', existsSync('assets/resources/white.png.meta'));
+check('HUDController 运行时加载 white 补 barSprite', readFileSync('assets/scripts/components/HUDController.ts', 'utf8').includes("resources.load('white'"));
 check('RetryButton 有 Button 组件', nodeHas('RetryButton', 'cc.Button'));
 check('PauseButton 有 Button 组件', nodeHas('PauseButton', 'cc.Button'));
 const retryBtn = compOf('RetryButton', 'cc.Button');
@@ -163,7 +170,8 @@ const pauseBtn = compOf('PauseButton', 'cc.Button');
 check('RetryButton 过渡方式 NONE（不依赖 Sprite 做颜色过渡）', retryBtn && retryBtn.transition === 0);
 check('PauseButton 过渡方式 NONE', pauseBtn && pauseBtn.transition === 0);
 check('RetryButton 可交互', retryBtn && retryBtn.interactable === true);
-check('PauseButton 可交互', pauseBtn && pauseBtn.interactable === true);
+// PauseButton 已隐藏，Button 组件还在但点不到：不测“可交互”，只确认它确实藏起来了
+check('PauseButton 藏起来了就不会被误点', findNode('PauseButton')?._active === false);
 check('RetryButton 有文字子节点', findNode('RetryButtonLabel') !== undefined);
 check('PauseButton 有文字子节点', findNode('PauseButtonLabel') !== undefined);
 check('按钮文字子节点在按钮节点下面',
@@ -183,6 +191,12 @@ check('HUDController.pauseButton 指向 PauseButton 节点',
     hudComp && ref(hudComp.pauseButton)?._name === 'PauseButton');
 // GameController.hud 是 HUDController 类型：指向组件对象（第三轮修正：原来指向 HUD 节点）
 check('GameController.hud 指向 HUDController 组件', gc && typeOf(ref(gc.hud)) === 'HUDController');
+// 第四轮：retry() 必须重新加载第一关（不是只复位位置），否则撞碎的木箱不恢复、launches 不清零。
+// 这是静态审计（Node 里跑不了引擎组件，真正的点击见 retry-check.mjs 与编辑器验证）。
+const gcSrc = readFileSync('assets/scripts/components/GameController.ts', 'utf8');
+const retryBody = gcSrc.slice(gcSrc.indexOf('public retry()'));
+check('retry() 走 loadLevel(1) 重建关卡', retryBody.includes('loadLevel(1)'));
+check('retry() 清 dragging 与 sprintTime', retryBody.includes('dragging = false') && retryBody.includes('sprintTime = 0'));
 // HUD 节点位置都在 Canvas 范围内（x -360..360，y -640..640）
 const inCanvas = ['LevelLabel', 'TeachingLabel', 'ChargeBar', 'ChargeLabel', 'WoolLabel', 'ResultLabel', 'RetryButton', 'PauseButton']
     .every((n) => {

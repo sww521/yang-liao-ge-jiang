@@ -74,6 +74,7 @@ declare module 'cc' {
     }
     export class ProgressBar extends Component {
         progress: number;
+        barSprite: SpriteFrame | null;
     }
     export class Button extends Component {
         static EventType: { CLICK: string };
@@ -82,6 +83,12 @@ declare module 'cc' {
     export const input: {
         on(type: string, callback: (...args: any[]) => void, target?: unknown): void;
         off(type: string, callback: (...args: any[]) => void, target?: unknown): void;
+    };
+    // ---- resources 动态加载（HUDController 给 ChargeBar 补白底图用，第四轮）----
+    // ⚠️ 未经编辑器实测：resources.load(path, SpriteFrame, cb) 是 Cocos Creator 3.8
+    // 的公开 API，path 是 assets/resources 下不带扩展名的相对路径（'white'）。
+    export const resources: {
+        load(path: string, type: unknown, onComplete: (err: Error | null, asset: any) => void): void;
     };
     // ---- 视图（GameController 读真实可见尺寸用，第二轮审查任务三）----
     // ⚠️ 未经编辑器实测：view.getVisibleSize / getVisibleOrigin / getFrameSize

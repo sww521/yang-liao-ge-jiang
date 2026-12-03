@@ -44,7 +44,7 @@
 2. 构建模板已放在 `build-templates/wechatgame/`：
    - `game.json`：竖屏（`deviceOrientation: portrait`）
    - `project.config.json`：AppID 是占位符 `wx0000000000000000`，**不能用于正式构建**，使用前须换成你自己的真实微信小游戏 AppID（**仅本地工程用**；公开仓库 `github.com/sww521/yang-liao-ge-jiang` 里是占位符 `wx0000000000000000`，占位符不能构建、不能当正式配置用）
-3. 构建产物用微信开发者工具导入，AppID 用上面这个。
+3. 构建产物用微信开发者工具导入，AppID 用上面这个（仅本地工程；公开仓库是占位符，不能直接构建）。
 
 ## 已实现
 
@@ -84,7 +84,7 @@
 | `assets/textures/` | 占位立绘：三只定死角色的透明底 PNG + 草地主界面图 + 三张角色 turnaround 参考图（`.webp`，设计参考） |
 | `assets/docs/character-design.md` | 角色视觉定稿（阶段 A）：三只羊原创设计规格 + 3D 模型 brief |
 | `assets/scenes/main.scene` | 手写场景骨架（Canvas / Game / HUD / Sheep / LevelRoot） |
-| `build-templates/wechatgame/` | 微信小游戏构建模板（game.json + project.config.json，AppID 已填） |
+| `build-templates/wechatgame/` | 微信小游戏构建模板（game.json + project.config.json，AppID 已填，仅本地工程） |
 | `tools/typecheck/cc.d.ts` | 最小 `cc` 类型垫片，仅供本机 `tsc` 校验，不参与构建 |
 | `tools/verify/sweep.mjs` | 关卡扫测脚本 |
 

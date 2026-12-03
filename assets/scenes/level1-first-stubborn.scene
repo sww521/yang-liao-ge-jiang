@@ -785,7 +785,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_active": true,
+    "_active": false,
     "_children": [
       {
         "__id__": 46

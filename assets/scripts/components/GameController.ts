@@ -299,17 +299,18 @@ export class GameController extends Component {
         }
     }
 
-    /** 重试：回出生点，羊毛形态保留（剪毛站的切换不重置），机关状态重置 */
+    /** 重试：重新加载第一关（第四轮修正）。
+     * 之前只复位了位置/power/phase，没有重建关卡——上一局撞碎的木箱
+     * 不会恢复，launches 也不清零（下一局赢了星数会被上一局拖低）。
+     * 现在直接走 loadLevel(1)：LevelLoader.build 会先 destroy 上一局的
+     * 全部几何体再重建，木箱/弹簧/旗子全部恢复；launches、power、
+     * riskWarned、phase、相机、HUD 一并回到初始状态。羊毛形态保留
+     * （loadLevel 不碰 wool），dragging 与 sprintTime 也清掉，避免
+     * 蓄力中途点重试后旧触摸事件还残留。 */
     public retry(): void {
-        this.stepper = null;
-        this.runner = null;
-        this.pos = { x: this.level.start.x, y: this.level.start.y };
-        this.power = 0;
-        this.riskWarned = false;
-        this.phase = 'plan';
-        this.syncSheepNode();
-        this.hud?.showLevel(this.level);
-        this.cameraFollow?.snap();
+        this.dragging = false;
+        this.sprintTime = 0;
+        this.loadLevel(1);
     }
 
     private syncSheepNode(): void {

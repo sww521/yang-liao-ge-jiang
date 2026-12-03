@@ -6,7 +6,8 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "build:core": "tsc -p tsconfig.json",
-    "test": "node tools/verify/sweep.mjs"
+    "test": "node tools/verify/sweep.mjs",
+    "test:retry": "node tools/verify/retry-check.mjs"
   },
   "keywords": [],
   "author": "",

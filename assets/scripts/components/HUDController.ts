@@ -1,7 +1,7 @@
 // HUD 控制器（Cocos Creator 3.x 组件）
 // 策划书 §8 UI：左上关卡与暂停；顶部目标；底部蓄力反馈、羊毛状态与执行按钮。
 
-import { _decorator, Component, Label, Node, ProgressBar, Button } from 'cc';
+import { _decorator, Component, Label, Node, ProgressBar, Button, resources, SpriteFrame } from 'cc';
 import { ChargeFeedback } from '../core/game-state';
 import { LevelDef, SheepType, WoolForm } from '../core/types';
 import { SHEEP_DEFS } from '../core/sheep-data';
@@ -40,6 +40,18 @@ export class HUDController extends Component {
         this.retryButton?.getComponent(Button)?.node.on(Button.EventType.CLICK, () => {
             this.onRetry?.();
         });
+        // 蓄力条填充图（第四轮）：场景里 barSprite 是空的，进度值能跑但填充看不见。
+        // 不在场景 JSON 里编 SpriteFrame UUID（编一个就是悬空引用），改在运行时
+        // 动态加载 assets/resources/white.png（64×64 纯白图，编辑器导入时自动生成
+        // SpriteFrame）。只在没图时补，编辑器里以后指了别的图就不再覆盖。
+        // 加载失败也不报错阻断：最坏情况回到原来“进度跑、填充看不见”的状态。
+        if (this.chargeBar && !this.chargeBar.barSprite) {
+            resources.load('white', SpriteFrame, (err, frame) => {
+                if (!err && frame && this.chargeBar) {
+                    this.chargeBar.barSprite = frame as SpriteFrame;
+                }
+            });
+        }
     }
 
     /** GameController 注入重试回调 */
