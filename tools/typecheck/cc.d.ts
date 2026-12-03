@@ -83,6 +83,17 @@ declare module 'cc' {
         on(type: string, callback: (...args: any[]) => void, target?: unknown): void;
         off(type: string, callback: (...args: any[]) => void, target?: unknown): void;
     };
+    // ---- 视图（GameController 读真实可见尺寸用，第二轮审查任务三）----
+    // ⚠️ 未经编辑器实测：view.getVisibleSize / getVisibleOrigin / getFrameSize
+    // 是 Cocos Creator 官方 API 文档里的 View 类方法（cc.view 单例），
+    // 本机没有编辑器，无法核对。第一次在编辑器里打开如果报 API 不存在，
+    // 以编辑器报错为准改这里。getVisibleSize 返回点坐标下的可见区域大小，
+    // 与 EventTouch.getLocation()（OpenGL 坐标）是同一坐标系。
+    export const view: {
+        getVisibleSize(): { width: number; height: number };
+        getVisibleOrigin(): { x: number; y: number };
+        getFrameSize(): { width: number; height: number };
+    };
     export const Input: {
         EventType: {
             TOUCH_START: string;

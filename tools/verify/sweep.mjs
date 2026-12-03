@@ -6,6 +6,8 @@ import { LEVELS, validateLevels } from './dist/scripts/core/levels.js';
 import { LevelSession, chargeFeedback } from './dist/scripts/core/game-state.js';
 import { chargePower, chargeStage, isRiskZone } from './dist/scripts/core/physics.js';
 import { effectsFromSimEvents, speedLinesFromTrail, chargeEffects } from './dist/scripts/core/effects.js';
+import { SprintStepper } from './dist/scripts/core/sprint-stepper.js';
+import { FixedStepRunner } from './dist/scripts/core/fixed-timestep.js';
 
 let pass = 0;
 let fail = 0;
@@ -119,6 +121,41 @@ for (let p = 0.1; p <= 1.0; p += 0.1) {
     if (r.result.kind === 'win' && r.events.some(e => e.startsWith('plate:'))) { l10PlateSeen = true; break; }
 }
 check('L10 获胜必须踩过压力板', l10PlateSeen);
+
+// ================= 固定 60Hz 步进等价（第二轮审查任务一） =================
+// 真实游戏的 FixedStepRunner 按混合帧率（30/60/120Hz 交替）喂帧，
+// 每关每只羊的获胜窗口必须和模拟 simulateSprint 一模一样——
+// 这是“模拟和真机调同一套物理”的证据。任一档对不上都说明步进改坏了。
+function winPowersViaRunner(level, sheep) {
+    const wins = [];
+    const pattern = [1 / 30, 1 / 60, 1 / 120];
+    for (let p = 0.1; p <= 1.0; p += 0.1) {
+        const power = Math.round(p * 10) / 10;
+        const stepper = new SprintStepper({
+            level, sheep, wool: 'fluffy', dir: { x: 1, y: 0 }, power,
+        });
+        const runner = new FixedStepRunner(stepper);
+        let i = 0;
+        let frames = 0;
+        let lastOut = null;
+        while (!runner.isFinished && frames < 10000) {
+            for (const out of runner.frame(pattern[i % pattern.length])) lastOut = out;
+            i++;
+            frames++;
+        }
+        if (runner.isFinished && lastOut && lastOut.result.kind === 'win') wins.push(power);
+    }
+    return wins;
+}
+for (const level of LEVELS) {
+    for (const sheep of ['fluffy', 'horned', 'cool']) {
+        const sim = winPowers(level, sheep);
+        const via = winPowersViaRunner(level, sheep);
+        check(`${level.name} ${sheep}：混合帧率获胜窗口与模拟一致`,
+            JSON.stringify(via) === JSON.stringify(sim),
+            `runner=${JSON.stringify(via)} sim=${JSON.stringify(sim)}`);
+    }
+}
 
 console.log(`\n结果：${pass} 通过，${fail} 失败`);
 process.exit(fail === 0 ? 0 : 1);

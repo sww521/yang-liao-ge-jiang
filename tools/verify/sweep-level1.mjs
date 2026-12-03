@@ -3,9 +3,11 @@
 // 扫的是逻辑模拟（simulateSprint），不是 Cocos 编辑器运行。
 
 import { FIRST_LEVEL, FIRST_LEVEL_SHEEP } from './dist/scripts/core/first-level.js';
-import { LevelSession } from './dist/scripts/core/game-state.js';
+import { LevelSession, computeReleaseInput } from './dist/scripts/core/game-state.js';
+import { SprintStepper } from './dist/scripts/core/sprint-stepper.js';
+import { FixedStepRunner, FIXED_DT, MAX_STEPS_PER_FRAME } from './dist/scripts/core/fixed-timestep.js';
 import {
-    screenDragToLaunch, screenDragToLogicDir, screenPointToLogic,
+    screenDragToLaunch, screenDragToLogicDir, screenPointToLogic, DEFAULT_SCREEN_SIZE,
 } from './dist/scripts/core/screen-mapping.js';
 
 function angleDeg(v) { return (Math.atan2(v.y, v.x) * 180) / Math.PI; }
@@ -118,6 +120,150 @@ check('羊附近 X 比例约 0.55 逻辑单位/像素',
     p0 !== null && px !== null && close(px.x - p0.x, 0.548, 0.01), px && p0 ? `${(px.x - p0.x).toFixed(3)}` : 'null');
 check('羊附近 Y 比例约 0.74 逻辑单位/像素',
     p0 !== null && py !== null && close(py.y - p0.y, 0.736, 0.01), py && p0 ? `${(py.y - p0.y).toFixed(3)}` : 'null');
+
+// ================= 固定 60Hz 步进（第二轮审查任务一） =================
+// 真实游戏的 FixedStepRunner 和模拟 simulateSprint 必须调同一个 SprintStepper、
+// 同一个步长 FIXED_DT。以下用不同帧率模式喂 runner，获胜窗口必须和模拟一模一样。
+/** 用 FixedStepRunner 按给定帧率模式跑完一次冲刺，返回最终结果 */
+function runViaRunner(level, sheep, power, pattern) {
+    const stepper = new SprintStepper({
+        level, sheep, wool: 'fluffy', dir: { x: 1, y: 0 }, power,
+    });
+    const runner = new FixedStepRunner(stepper);
+    let i = 0;
+    let frames = 0;
+    let lastOut = null;
+    while (!runner.isFinished && frames < 10000) {
+        for (const out of runner.frame(pattern[i % pattern.length])) lastOut = out;
+        i++;
+        frames++;
+    }
+    return { finished: runner.isFinished, result: lastOut ? lastOut.result : { kind: 'running' }, time: stepper.currentTime };
+}
+/** 用 runner 按给定帧率模式扫出获胜档位 */
+function winPowersViaRunner(level, sheep, pattern) {
+    const wins = [];
+    for (let p = 0.1; p <= 1.0; p += 0.1) {
+        const power = Math.round(p * 10) / 10;
+        const r = runViaRunner(level, sheep, power, pattern);
+        if (r.finished && r.result.kind === 'win') wins.push(power);
+    }
+    return wins;
+}
+const simWins = winPowers().wins;
+check('固定 1/60 喂帧与模拟完全一致（胜负+时间）',
+    (() => {
+        const r = runViaRunner(FIRST_LEVEL, FIRST_LEVEL_SHEEP, 0.5, [FIXED_DT]);
+        const s = new LevelSession(FIRST_LEVEL, FIRST_LEVEL_SHEEP).sprint({ x: 1, y: 0 }, 0.5);
+        return r.finished && r.result.kind === s.result.kind && close(r.time, s.time, 1e-9);
+    })());
+check('混合帧率 30/60/120/90Hz 获胜窗口与模拟一致',
+    JSON.stringify(winPowersViaRunner(FIRST_LEVEL, FIRST_LEVEL_SHEEP, [1 / 30, 1 / 60, 1 / 120, 1 / 90])) === JSON.stringify(simWins),
+    `runner=${JSON.stringify(winPowersViaRunner(FIRST_LEVEL, FIRST_LEVEL_SHEEP, [1 / 30, 1 / 60, 1 / 120, 1 / 90]))} sim=${JSON.stringify(simWins)}`);
+check('120Hz 喂帧获胜窗口与模拟一致',
+    JSON.stringify(winPowersViaRunner(FIRST_LEVEL, FIRST_LEVEL_SHEEP, [1 / 120])) === JSON.stringify(simWins));
+check('30Hz 喂帧获胜窗口与模拟一致',
+    JSON.stringify(winPowersViaRunner(FIRST_LEVEL, FIRST_LEVEL_SHEEP, [1 / 30])) === JSON.stringify(simWins));
+check('dt=0 不跑步', (() => {
+    const stepper = new SprintStepper({ level: FIRST_LEVEL, sheep: FIRST_LEVEL_SHEEP, wool: 'fluffy', dir: { x: 1, y: 0 }, power: 0.5 });
+    return new FixedStepRunner(stepper).frame(0).length === 0;
+})());
+check('dt 为负不跑步', (() => {
+    const stepper = new SprintStepper({ level: FIRST_LEVEL, sheep: FIRST_LEVEL_SHEEP, wool: 'fluffy', dir: { x: 1, y: 0 }, power: 0.5 });
+    return new FixedStepRunner(stepper).frame(-0.1).length === 0;
+})());
+check('单帧 0.2 秒只补 5 步且清掉余量（防雪崩）', (() => {
+    const stepper = new SprintStepper({ level: FIRST_LEVEL, sheep: FIRST_LEVEL_SHEEP, wool: 'fluffy', dir: { x: 1, y: 0 }, power: 0.5 });
+    const runner = new FixedStepRunner(stepper);
+    const outs = runner.frame(0.2);
+    return outs.length === MAX_STEPS_PER_FRAME && runner.pendingTime === 0;
+})());
+check('单帧 1.0 秒（切后台回来）也只补 5 步', (() => {
+    const stepper = new SprintStepper({ level: FIRST_LEVEL, sheep: FIRST_LEVEL_SHEEP, wool: 'fluffy', dir: { x: 1, y: 0 }, power: 0.5 });
+    return new FixedStepRunner(stepper).frame(1.0).length === MAX_STEPS_PER_FRAME;
+})());
+check('大卡顿丢余量后继续跑仍能赢（0.5 蓄力）', (() => {
+    const stepper = new SprintStepper({ level: FIRST_LEVEL, sheep: FIRST_LEVEL_SHEEP, wool: 'fluffy', dir: { x: 1, y: 0 }, power: 0.5 });
+    const runner = new FixedStepRunner(stepper);
+    runner.frame(1.0);
+    let frames = 0;
+    let lastOut = null;
+    while (!runner.isFinished && frames < 10000) {
+        for (const out of runner.frame(FIXED_DT)) lastOut = out;
+        frames++;
+    }
+    return runner.isFinished && lastOut !== null && lastOut.result.kind === 'win';
+})());
+
+// ================= 松手蓄力重算（第二轮审查任务二） =================
+// 旧写法用最后一次 TOUCH_MOVE 的 power；新写法用 TOUCH_END 的最终坐标重算。
+// 起点 (360,640) 是屏幕中心，相机 X 取出生点跟随值 197。
+const CAM = 197;
+const flick = computeReleaseInput(360, 640, 200, 640, CAM, DEFAULT_SCREEN_SIZE);
+check('快甩（无 MOVE）按 END 坐标算出蓄力，不为 0',
+    flick !== null && flick.feedback.power > 0.2 && flick.launch.pullLength > 24,
+    flick ? `power=${flick.feedback.power.toFixed(3)} pull=${flick.launch.pullLength.toFixed(1)}` : 'null');
+const moveEnd = computeReleaseInput(360, 640, 340, 640, CAM, DEFAULT_SCREEN_SIZE);
+const endEnd = computeReleaseInput(360, 640, 200, 640, CAM, DEFAULT_SCREEN_SIZE);
+check('MOVE 落点与 END 落点不同时，END 蓄力更大（用 END 不用 MOVE）',
+    moveEnd !== null && endEnd !== null && endEnd.feedback.power > moveEnd.feedback.power,
+    `move=${moveEnd?.feedback.power.toFixed(3)} end=${endEnd?.feedback.power.toFixed(3)}`);
+check('MOVE 蓄力会输、END 蓄力能赢（同一组起落点）', (() => {
+    if (!moveEnd || !endEnd) return false;
+    const lose = new LevelSession(FIRST_LEVEL, FIRST_LEVEL_SHEEP).sprint(moveEnd.launch.dir, moveEnd.feedback.power);
+    const win = new LevelSession(FIRST_LEVEL, FIRST_LEVEL_SHEEP).sprint(endEnd.launch.dir, endEnd.feedback.power);
+    return lose.result.kind === 'lose' && win.result.kind === 'win';
+})());
+check('慢拖与快拖同一组起落点蓄力相同（只看位置不看速度）', (() => {
+    const a = computeReleaseInput(360, 640, 200, 640, CAM, DEFAULT_SCREEN_SIZE);
+    const b = computeReleaseInput(360, 640, 200, 640, CAM, DEFAULT_SCREEN_SIZE);
+    return a !== null && b !== null && a.feedback.power === b.feedback.power && a.launch.pullLength === b.launch.pullLength;
+})());
+check('拉得太轻（20 像素）蓄力长度小于发射门槛 24', (() => {
+    const tiny = computeReleaseInput(360, 640, 340, 640, CAM, DEFAULT_SCREEN_SIZE);
+    return tiny !== null && tiny.launch.pullLength < 24;
+})());
+// 触摸取消（TOUCH_CANCEL）没有纯函数可测：它在 GameController.onTouchCancel 里，
+// 行为是不发射、不计数、回待机。见 DELIVERY-LEVEL1.md §10 真机核对清单第 3 条。
+
+// ================= 可见尺寸参数化（第二轮审查任务三） =================
+// 720×1280 是设计分辨率，不是所有手机的可见尺寸。高屏手机（1080×2400，
+// fitHeight+fitWidth）可见宽度约 576 点，屏幕中心 x 是 288 不是 360。
+const TALL = { width: 576, height: 1280 };
+check('默认尺寸与显式 720×1280 换算一致（兼容旧测试）', (() => {
+    const a = screenPointToLogic(200, 640, 197);
+    const b = screenPointToLogic(200, 640, 197, DEFAULT_SCREEN_SIZE);
+    return a !== null && b !== null && close(a.x, b.x, 1e-9) && close(a.y, b.y, 1e-9);
+})());
+check('高屏手机屏幕中心仍对准相机目标 (480, 57.6)', (() => {
+    const c = screenPointToLogic(288, 640, 480, TALL);
+    return c !== null && close(c.x, 480, 0.5) && close(c.y, 57.6, 0.5);
+})(), (() => { const c = screenPointToLogic(288, 640, 480, TALL); return c ? `(${c.x.toFixed(1)}, ${c.y.toFixed(1)})` : 'null'; })());
+check('高屏手机左边缘逻辑 x 比 720 宽屏更靠右（可见区域更窄）', (() => {
+    const wide = screenPointToLogic(0, 640, 480, DEFAULT_SCREEN_SIZE);
+    const tall = screenPointToLogic(0, 640, 480, TALL);
+    return wide !== null && tall !== null && tall.x > wide.x;
+})());
+check('高屏手机 45° 斜拖逻辑角与 720 宽屏相同（宽度在方向里约掉了）', (() => {
+    // 归一化横坐标 nx = 2·dx/W，水平张角 tanH ∝ W/H，两者相乘宽度 W 约掉，
+    // 方向和蓄力长度只跟屏幕高 H 有关；宽度只影响可见边缘位置（见上一条）。
+    const wide = screenDragToLogicDir(360, 640, 460, 740, 480, DEFAULT_SCREEN_SIZE);
+    const tall = screenDragToLogicDir(288, 640, 388, 740, 480, TALL);
+    return wide !== null && tall !== null && close(angleDeg(tall), angleDeg(wide), 0.01);
+})(), (() => {
+    const wide = screenDragToLogicDir(360, 640, 460, 740, 480, DEFAULT_SCREEN_SIZE);
+    const tall = screenDragToLogicDir(288, 640, 388, 740, 480, TALL);
+    return `720=${wide ? angleDeg(wide).toFixed(2) : 'null'}° 576=${tall ? angleDeg(tall).toFixed(2) : 'null'}°`;
+})());
+check('同高屏幕横向 100 像素拖动逻辑长度与宽度无关（只看高）', (() => {
+    const wide = screenDragToLaunch(360, 640, 260, 640, 480, DEFAULT_SCREEN_SIZE);
+    const tall = screenDragToLaunch(288, 640, 188, 640, 480, TALL);
+    return wide !== null && tall !== null && close(wide.pullLength, tall.pullLength, 0.01);
+})(), (() => {
+    const wide = screenDragToLaunch(360, 640, 260, 640, 480, DEFAULT_SCREEN_SIZE);
+    const tall = screenDragToLaunch(288, 640, 188, 640, 480, TALL);
+    return `720=${wide?.pullLength.toFixed(2)} 576=${tall?.pullLength.toFixed(2)}`;
+})());
 
 console.log(`\n第一关扫测：${pass} 通过，${fail} 失败`);
 if (fail > 0) process.exit(1);

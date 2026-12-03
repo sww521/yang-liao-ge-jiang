@@ -7,12 +7,13 @@
 // 触摸方向走 screen-mapping.ts 的相机反投影（2.5D 方案 §2.5），
 // 不再把屏幕像素向量直接当逻辑方向用。
 
-import { _decorator, Component, Node, input, Input, EventTouch, Vec2, Vec3 } from 'cc';
+import { _decorator, Component, Node, input, Input, EventTouch, Vec2, Vec3, view } from 'cc';
 import { getLevel, validateLevels } from '../core/levels';
 import { FIRST_LEVEL } from '../core/first-level';
-import { chargeFeedback } from '../core/game-state';
-import { SprintStepper } from '../core/sprint-stepper';
-import { screenDragToLaunch, screenDragToLogicVector } from '../core/screen-mapping';
+import { chargeFeedback, computeReleaseInput } from '../core/game-state';
+import { SprintStepper, StepOutcome } from '../core/sprint-stepper';
+import { FixedStepRunner } from '../core/fixed-timestep';
+import { screenDragToLogicVector, ScreenSize, DEFAULT_SCREEN_SIZE } from '../core/screen-mapping';
 import { LevelDef, SheepType, WoolForm, GamePhase, Vec2 as CoreVec2 } from '../core/types';
 import { SheepController } from './SheepController';
 import { LevelLoader } from './LevelLoader';
@@ -53,8 +54,15 @@ export class GameController extends Component {
 
     // 冲刺状态（物理在 SprintStepper 里，这里只留镜像和流程状态）
     private stepper: SprintStepper | null = null;
+    // 固定步进器：真实游戏的 update(dt) 不直接调 stepper.step(dt)，
+    // 而是把 dt 喂给它，由它按固定 1/60 步进（第二轮审查任务一）。
+    // 模拟（simulateSprint）和真实游戏调的是同一个 SprintStepper。
+    private runner: FixedStepRunner | null = null;
     private pos: CoreVec2 = { x: 120, y: 60 };
     private riskWarned = false;
+    // 运行时真实可见尺寸（点坐标），每次触摸开始时从 view.getVisibleSize() 刷新；
+    // 不同长宽比的手机可见区域不一样，不能写死 720×1280（第二轮审查任务三）
+    private screenSize: ScreenSize = { ...DEFAULT_SCREEN_SIZE };
 
     private dragStart = new Vec2(0, 0);
     private dragging = false;
@@ -63,6 +71,7 @@ export class GameController extends Component {
 
     onLoad(): void {
         validateLevels();
+        this.refreshScreenSize();
         // 重试按钮回调：之前 HUDController.bindRetry 定义了但没有任何地方调用，
         // 重试按钮就算建出来也点不动（2026-12-03 审计发现）。这里接上。
         this.hud?.bindRetry(() => this.retry());
@@ -86,6 +95,7 @@ export class GameController extends Component {
         this.phase = 'observe';
         this.launches = 0;
         this.stepper = null;
+        this.runner = null;
         this.pos = { x: this.level.start.x, y: this.level.start.y };
         this.power = 0;
         this.riskWarned = false;
@@ -117,8 +127,22 @@ export class GameController extends Component {
         return Math.max(CAMERA_X_MIN, Math.min(CAMERA_X_MAX, this.pos.x));
     }
 
+    /** 读运行时真实可见尺寸（点坐标，与 getLocation() 同一坐标系）。
+     * 读不到或读到 0 就保留默认值 720×1280，不让一次异常读数把换算打坏。 */
+    private refreshScreenSize(): void {
+        try {
+            const vs = view.getVisibleSize();
+            if (vs && vs.width > 0 && vs.height > 0) {
+                this.screenSize = { width: vs.width, height: vs.height };
+            }
+        } catch (e) {
+            // view 在编辑器预览里一定存在；这里只防万一，失败就用默认值
+        }
+    }
+
     private onTouchStart(event: EventTouch): void {
         if (this.phase !== 'observe' && this.phase !== 'plan') return;
+        this.refreshScreenSize(); // 旋转/分屏后可见尺寸可能变了，每次按住都重读
         const loc = event.getLocation();
         this.dragStart.set(loc.x, loc.y);
         this.dragging = true;
@@ -130,7 +154,7 @@ export class GameController extends Component {
         const loc = event.getLocation();
         // 拖动长度走相机换算（逻辑单位），与 chargePower 的 maxPull 同单位；
         // 旧代码直接拿屏幕像素当逻辑单位，方向和长度都对不上（2.5D 方案 §2.5）。
-        const drag = screenDragToLogicVector(this.dragStart.x, this.dragStart.y, loc.x, loc.y, this.currentCameraX());
+        const drag = screenDragToLogicVector(this.dragStart.x, this.dragStart.y, loc.x, loc.y, this.currentCameraX(), this.screenSize);
         const pull = drag ? Math.hypot(drag.x, drag.y) : 0;
         const fb = chargeFeedback(pull, this.maxPull);
         this.power = fb.power;
@@ -148,8 +172,14 @@ export class GameController extends Component {
         if (!this.dragging || this.phase !== 'charge') return;
         this.dragging = false;
         const loc = event.getLocation();
-        const launch = screenDragToLaunch(this.dragStart.x, this.dragStart.y, loc.x, loc.y, this.currentCameraX());
-        if (!launch || launch.pullLength < 24 || this.power < 0.05) {
+        // 松手蓄力按最终触摸坐标重算（第二轮审查任务二）：不用最后一次
+        // TOUCH_MOVE 留下的旧 power。快甩时可能根本没有 MOVE，旧 power 是 0；
+        // 松手位置变化时 MOVE 的落点和 END 的落点不一样，旧 power 是错的。
+        const release = computeReleaseInput(
+            this.dragStart.x, this.dragStart.y, loc.x, loc.y,
+            this.currentCameraX(), this.screenSize, this.maxPull,
+        );
+        if (!release || release.launch.pullLength < 24 || release.feedback.power < 0.05) {
             // 拉得太轻：不发射，回待机（24 是逻辑单位，约等于原来 24 屏幕像素的量级）
             this.phase = 'plan';
             this.power = 0;
@@ -157,14 +187,20 @@ export class GameController extends Component {
             this.hud?.showCharge(chargeFeedback(0));
             return;
         }
+        // 先把最终蓄力刷到表现层和 HUD 上，再发射——玩家看到的蓄力条
+        // 和实际飞出去的力度是同一份数据
+        this.power = release.feedback.power;
+        this.sheepNode?.getComponent(SheepController)?.applyCharge(release.feedback);
+        this.hud?.showCharge(release.feedback);
         // 冲刺方向 = 屏幕拖动方向取反再换算到逻辑空间（screen-mapping.ts 里已取反）
         this.stepper = new SprintStepper({
             level: this.level,
             sheep: this.sheepType,
             wool: this.wool,
-            dir: launch.dir,
-            power: this.power,
+            dir: release.launch.dir,
+            power: release.feedback.power,
         });
+        this.runner = new FixedStepRunner(this.stepper);
         this.launches += 1;
         this.phase = 'sprint';
         this.sprintTime = 0;
@@ -173,6 +209,8 @@ export class GameController extends Component {
     }
 
     private onTouchCancel(): void {
+        // 触摸取消 = 不发射：手指被系统打断（来电、切后台、手势冲突）时走这里，
+        // 直接回待机，不建 stepper、不计数。取消后 power 清零，下次按住重新蓄力。
         this.dragging = false;
         if (this.phase === 'charge') {
             this.phase = 'plan';
@@ -181,8 +219,18 @@ export class GameController extends Component {
     }
 
     update(dt: number): void {
-        if (this.phase !== 'sprint' || !this.sheepNode || !this.stepper) return;
-        const out = this.stepper.step(dt);
+        if (this.phase !== 'sprint' || !this.sheepNode || !this.stepper || !this.runner) return;
+        // 固定 60Hz 步进：这一帧的真实 dt 只决定补几步，物理每次只走 FIXED_DT。
+        // 帧率 120Hz 时一帧可能 0 步（时间攒着），30Hz 时一帧 2 步，卡顿一帧最多 5 步。
+        for (const out of this.runner.frame(dt)) {
+            this.handleStepOutcome(out);
+            if (out.done) break;
+        }
+    }
+
+    /** 一步物理结果 → 表现层：位置、速度线、落地、机关事件、羊毛形态、分出胜负 */
+    private handleStepOutcome(out: StepOutcome): void {
+        if (!this.sheepNode) return;
         this.pos = { ...out.pos };
         this.sprintTime = out.time;
         this.syncSheepNode();
@@ -250,6 +298,7 @@ export class GameController extends Component {
     /** 重试：回出生点，羊毛形态保留（剪毛站的切换不重置），机关状态重置 */
     public retry(): void {
         this.stepper = null;
+        this.runner = null;
         this.pos = { x: this.level.start.x, y: this.level.start.y };
         this.power = 0;
         this.riskWarned = false;

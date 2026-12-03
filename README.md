@@ -43,7 +43,7 @@
 1. Creator 菜单 → 项目 → 构建发布 → 平台选 **微信小游戏**。
 2. 构建模板已放在 `build-templates/wechatgame/`：
    - `game.json`：竖屏（`deviceOrientation: portrait`）
-   - `project.config.json`：AppID 是占位符 `wx0000000000000000`，**不能用于正式构建**，使用前须换成你自己的真实微信小游戏 AppID
+   - `project.config.json`：AppID 是占位符 `wx0000000000000000`，**不能用于正式构建**，使用前须换成你自己的真实微信小游戏 AppID（**仅本地工程用**；公开仓库 `github.com/sww521/yang-liao-ge-jiang` 里是占位符 `wx0000000000000000`，占位符不能构建、不能当正式配置用）
 3. 构建产物用微信开发者工具导入，AppID 用上面这个。
 
 ## 已实现
@@ -79,8 +79,8 @@
 
 | 位置 | 说明 |
 |---|---|
-| `assets/scripts/core/` | 纯 TS 核心：`types`、`sheep-data`、`physics`、`levels`、`game-state`（不依赖引擎，可独立编译测试）、`sprint-stepper`（唯一一份冲刺物理，2026-12-03 新建）、`screen-mapping`（触摸方向相机反投影换算，2026-12-03 新建） |
-| `assets/scripts/components/` | Cocos 组件：`GameController`（主流程+触摸）、`SheepController`（表现反馈）、`LevelLoader`（按数据生成关卡）、`HUDController`（蓄力条/羊毛状态/结果）、`CameraFollow`（相机跟随羊，2026-12-03 新建）、`primitive-factory`（3D 几何体生成，2026-12-03 新建） |
+| `assets/scripts/core/` | 纯 TS 核心：`types`、`sheep-data`、`physics`、`levels`、`game-state`（不依赖引擎，可独立编译测试）、`sprint-stepper`（唯一一份冲刺物理，2026-12-03 新建）、`screen-mapping`（触摸方向相机反投影换算，2026-12-03 新建；第二轮：可见尺寸参数化）、`fixed-timestep`（固定 60Hz 步进器，2026-12-03 第二轮新建） |
+| `assets/scripts/components/` | Cocos 组件：`GameController`（主流程+触摸；第二轮：固定 1/60 步进、松手按最终坐标重算蓄力、真实可见尺寸）、`SheepController`（表现反馈）、`LevelLoader`（按数据生成关卡）、`HUDController`（蓄力条/羊毛状态/结果）、`CameraFollow`（相机跟随羊，2026-12-03 新建）、`primitive-factory`（3D 几何体生成，2026-12-03 新建） |
 | `assets/textures/` | 占位立绘：三只定死角色的透明底 PNG + 草地主界面图 + 三张角色 turnaround 参考图（`.webp`，设计参考） |
 | `assets/docs/character-design.md` | 角色视觉定稿（阶段 A）：三只羊原创设计规格 + 3D 模型 brief |
 | `assets/scenes/main.scene` | 手写场景骨架（Canvas / Game / HUD / Sheep / LevelRoot） |
@@ -91,8 +91,9 @@
 ## 已验证（本机实测）
 
 - `tsc -p tsconfig.json --noEmit` 通过（TypeScript 5.6.3，严格模式）。
-- `node tools/verify/sweep.mjs`：**69/69 通过**——关卡数据校验、10 关结构、蓄力三档与高风险区、
-  三只羊在 10 关里每关都有可赢蓄力、拉太轻（0.05）必输、机关对照检查（去掉关键机关后获胜窗口变小或消失）、特效层检查。
+- `node tools/verify/sweep.mjs`：**99/99 通过**——关卡数据校验、10 关结构、蓄力三档与高风险区、
+  三只羊在 10 关里每关都有可赢蓄力、拉太轻（0.05）必输、机关对照检查（去掉关键机关后获胜窗口变小或消失）、特效层检查；
+  **2026-12-03 第二轮新增 30 项**：每关每只羊混合帧率 30/60/120Hz 获胜窗口与模拟一致（固定步进没改坏玩法）。
   - L1：蓬松 0.5–1 / 犟角 0.3–1 / 酷酷 0.4–1
   - L2：蓬松 0.6–1 / 犟角 0.4–1 / 酷酷 0.6–1
   - L3：蓬松 0.3/0.4 / 犟角 0.1 / 酷酷 0.2/0.3（弹簧帮了大忙，符合教学设计）
@@ -147,11 +148,12 @@
 npm install          # 装 TypeScript（已装好 5.6.3）
 npm run typecheck    # tsc --noEmit
 npm run build:core   # 编译核心层到 tools/verify/dist
-npm test             # 关卡扫测（69 项断言）
-node tools/verify/sweep-level1.mjs   # 第一关扫测（24 项断言，需先 build:core）
+npm test             # 关卡扫测（99 项断言：69 原有 + 30 混合帧率等价）
+node tools/verify/sweep-level1.mjs   # 第一关扫测（43 项断言，需先 build:core）
+node tools/verify/greybox-check.mjs  # 第一关灰盒审计（37 项断言，需先 build:core）
 ```
 
-## 第一关扫测结果（2026-12-03，24/24 通过）
+## 第一关扫测结果（2026-12-03，第二轮后 43/43 通过）
 
 - 蓬松羊获胜窗口 0.3–1.0（中拉 0.4–0.6 能赢）；拉太轻 0.05 必输。
 - 获胜冲刺里撞碎过木箱且触发过弹簧；**去掉弹簧后全档都输**（弹簧是必需的，不是摆设）。
@@ -161,4 +163,5 @@ node tools/verify/sweep-level1.mjs   # 第一关扫测（24 项断言，需先 b
   注意：满蓄力现在约需拖 283–474 屏幕像素（看角度），比原来 260 像素长，真机上要重验手感。
 - 2026-12-03 落地：`SprintStepper` 合并（获胜窗口一档不差）、`CameraFollow` 已接进第一关场景、
   `LevelLoader` / `SheepController` 改成 3D 几何体骨架。详见 `DELIVERY-LEVEL1.md` §9 与 `assets/docs/2.5d-plan.md` §9。
+- **2026-12-03 第二轮新增 19 项**：固定 60Hz 步进 9 项（1/60 喂帧与模拟完全一致、30/60/120/90Hz 混合帧率窗口一致、dt=0 与 dt 为负不跑步、单帧只补 5 步防雪崩、大卡顿后仍能赢）、松手重算 5 项（快甩按 END 坐标算、MOVE 与 END 不同时用 END、慢拖快拖同一落点蓄力相同）、可见尺寸 5 项（高屏手机中心仍对 (480, 57.6)、方向与蓄力长度与屏幕宽度无关）。10 关扫测同步新增 30 项混合帧率等价，**改前改后 30 组获胜窗口一档不差**。灰盒审计 `greybox-check.mjs` 37/37。详见 `DELIVERY-LEVEL1.md` §10。以上全是本机 Node 逻辑模拟与文件校验，**不是编辑器运行、不是真机测试**；截图仍被堵（本机无编辑器），步骤见 `DELIVERY-LEVEL1.md` §10.5。
 - 调参记录：弹簧 500/80° 时旗子在地面、去掉弹簧也能赢；改成旗子抬高到 y=200（土坡上）+ 弹簧 700/80° 后弹簧才成为必需品；弹簧 780 时飞过头。见 `assets/scripts/core/first-level.ts` 注释。
