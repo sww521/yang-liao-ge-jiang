@@ -1,0 +1,28 @@
+{
+  "compilerOptions": {
+    "declaration": false,
+    "experimentalDecorators": true,
+    "forceConsistentCasingInFileNames": true,
+    "lib": [
+      "ES2020",
+      "DOM"
+    ],
+    "module": "CommonJS",
+    "moduleResolution": "node",
+    "noImplicitAny": true,
+    "outDir": "tools/verify/dist",
+    "rootDir": "assets",
+    "skipLibCheck": true,
+    "sourceMap": false,
+    "strict": true,
+    "target": "ES2020"
+  },
+  "exclude": [
+    "node_modules",
+    "tools/verify/dist"
+  ],
+  "include": [
+    "assets/scripts/**/*.ts",
+    "tools/typecheck/cc.d.ts"
+  ]
+}

@@ -1,0 +1,84 @@
+// 最小 Cocos Creator 3.x 类型垫片 —— 仅用于本机 tsc --noEmit 校验。
+// 打开工程时 Cocos Creator 会自动生成真正的 cc.d.ts，本文件不参与游戏构建，
+// 不要把它放进 assets/，也不要把它当作引擎 API 的完整定义。
+
+declare module 'cc' {
+    export class Vec2 {
+        constructor(x?: number, y?: number);
+        x: number;
+        y: number;
+        length(): number;
+        normalize(): Vec2;
+        set(x: number, y: number): void;
+    }
+    export class Vec3 {
+        constructor(x?: number, y?: number, z?: number);
+        x: number;
+        y: number;
+        z: number;
+        set(x: number, y: number, z: number): void;
+    }
+    export class Color {
+        constructor(r?: number, g?: number, b?: number, a?: number);
+    }
+    export class Node {
+        constructor(name?: string);
+        name: string;
+        parent: Node | null;
+        position: Vec3;
+        angle: number;
+        setPosition(x: number | Vec3, y?: number, z?: number): void;
+        setScale(x: number | Vec3, y?: number, z?: number): void;
+        addComponent<T>(ctor: new () => T): T;
+        getComponent<T>(ctor: new () => T): T | null;
+        on(type: string, callback: (...args: any[]) => void, target?: unknown): void;
+        destroy(): void;
+    }
+    export class Component {
+        node: Node;
+        onLoad(): void;
+        onDestroy(): void;
+        update(dt: number): void;
+        getComponent<T>(ctor: new () => T): T | null;
+    }
+    export class Sprite extends Component {
+        spriteFrame: SpriteFrame | null;
+    }
+    export class SpriteFrame {}
+    export class Label extends Component {
+        string: string;
+        fontSize: number;
+        color: Color;
+    }
+    export class ProgressBar extends Component {
+        progress: number;
+    }
+    export class Button extends Component {
+        static EventType: { CLICK: string };
+        node: Node;
+    }
+    export const input: {
+        on(type: string, callback: (...args: any[]) => void, target?: unknown): void;
+        off(type: string, callback: (...args: any[]) => void, target?: unknown): void;
+    };
+    export const Input: {
+        EventType: {
+            TOUCH_START: string;
+            TOUCH_MOVE: string;
+            TOUCH_END: string;
+            TOUCH_CANCEL: string;
+        };
+    };
+    export class EventTouch {
+        getLocation(): { x: number; y: number };
+    }
+    export function tween(target: unknown): {
+        to(duration: number, props: Record<string, unknown>): any;
+        by(duration: number, props: Record<string, unknown>): any;
+        start(): any;
+    };
+    export const _decorator: {
+        ccclass(name: string): (ctor: any) => any;
+        property(options?: Record<string, unknown>): (target: any, key: string) => void;
+    };
+}
