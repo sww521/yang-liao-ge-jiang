@@ -22,7 +22,6 @@
     "tools/verify/dist"
   ],
   "include": [
-    "assets/scripts/**/*.ts",
-    "tools/typecheck/cc.d.ts"
+    "assets/scripts/**/*.ts"
   ]
 }

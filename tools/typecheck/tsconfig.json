@@ -1,0 +1,7 @@
+{
+  "extends": "../../tsconfig.json",
+  "include": [
+    "../../assets/scripts/**/*.ts",
+    "./cc.d.ts"
+  ]
+}
