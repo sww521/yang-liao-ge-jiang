@@ -425,3 +425,48 @@
 ### 15.4 用户操作（新包）
 - 旧工程文件夹整个删掉，解压新包重新导入，等编辑器右下角导入进度跑完，再打开 level1-first-stubborn.scene。
 - 若 Console 的 Missing class 清零，说明脚本注册成功；若仍报错，把 Console 里新出现的红字（尤其带 "compile"、"Failed" 字样的）截给我。
+
+## §16 补正（2026-12-03 21:53）：§16 的 tsconfig 理论是错的，以本节为准
+
+### 16.5 为什么错了
+- §16 称“编辑器编译脚本时用项目根 tsconfig，假垫片与真类型冲突报 TS2300”。经核查官方文档（Language Support / tsconfig），该前提不成立：
+  - Cocos Creator 3.8 编译脚本用的是 Babel（@babel/plugin-transform-typescript），不是 tsc；
+  - `tsconfig.json` 在编译时**不会被读取**，其编译选项不影响编译；
+  - 编译时类型错误会被忽略（type errors during compilation will be ignored）。
+- 因此根 tsconfig 里有没有假垫片，都不可能导致脚本 missing。§16 的改动（根 tsconfig 去掉垫片）对编辑器行为是无效改动，仅作为工程 hygiene 保留，无害但不是修复。
+- 另经核查：全部脚本无 `const enum`、无 `export *`、无类型重导出、无 namespace、无 `import =`；tsc 加 `--isolatedModules`（模拟 Babel 模式）通过；tsc 加 `--module es2015 --target es2018`（编辑器隐含设置）通过；全部 `.ts` 无 BOM、全 UTF-8；`assets.meta`、`project.json`（creator 3.8.6）均正常。
+
+### 16.6 2c05754e…（EffectsController）专项核查结论（2026-12-03 21:53）
+- UUID `2c05754ea0e941138f8c44a66998ad11` = `assets/scripts/components/EffectsController.ts`，`.meta` 的 UUID（带横杠）与之一致，场景 `level1-first-stubborn.scene` 第 500 行引用同一个 UUID（Game 节点上的组件），GameController 的 `fx` 属性指向它；其余脚本无引用。
+- EffectsController.ts 本身：`@ccclass('EffectsController')` 与文件名、类名一致；`from 'cc'` 的导入全是真实 API（CCFloat 已由 3.8 官方 decorator 文档确认）；无编译错误、无 Babel 隐患、无循环引用、无顶层可执行代码。
+- 仓库侧能查的全部查完，均无问题。根因在仓库文件里定位不到，只剩编辑器侧两种可能：① 编辑器本次导入又重写了 `.meta` 的 UUID（场景里的旧号对不上）；② 编辑器编译脚本失败，原因只在 Console 最前面（编译错）或导出日志里。需用户在磁盘上核对 `EffectsController.ts.meta` 的 uuid 是否还是 `2c05754e-a0e9-4113-8f8c-44a66998ad11`，并提供 Console 顶部的红字或导出日志，才能定。
+- 本次未改任何代码、场景、`.meta`；不删 EffectsController，不重做第一关。
+
+## §17 专项核查：顶层抛错嫌疑已排除；Canvas 缺 UITransform 是独立缺陷，已修复（2026-12-03 22:19）
+
+### 17.1 日志背景（用户转述 ChatGPT 对 project.log 的分析）
+- 21:57:09 多个资源报 "The importer version is lower than asset" 警告；21:57:10 引擎基础模块初始化正常；22:00:06 六个场景脚本连续 Missing class；同一时间 "Canvas.fitDesignResolution_EDITOR" 报 null.anchorX 异常；日志无明确 TS 编译错误、无项目脚本的 ReferenceError/TypeError。
+
+### 17.2 顶层抛错嫌疑：排除（有证据）
+- 全仓库搜索 `settings.querySettings` / `SettingsCategory` / `sortingLayers` / `settings.`：**零命中**（.ts/.json/.scene/.md 全查）。
+- 17 个脚本的模块顶层语句逐个核对：只有 `const { ccclass, property } = _decorator;` 与字面量 const（数字、字符串、对象/数组字面量，如 LEVELS、FIRST_LEVEL、SHEEP_DEFS、EFFECT_TEXT、TERRAIN_COLOR、PRIMITIVE_COLORS）；无顶层函数调用、无顶层数组/属性访问、无 `xxx[1].value` 式代码。
+- 用 tsc 把脚本实际编译成 JS（es2015）再审计顶层：模块加载时只执行字面量 const 与类定义（含 `__decorate` 注册）；`new Node/Material`、`view.getVisibleSize()`、`primitive.box` 等全部在函数/方法体内，不在模块顶层。
+- import 依赖链（DFS）：无循环引用；全部相对导入均解析到真实文件；GameController 依赖 11 个模块，EffectsController 只依赖 core/effects → types，CameraFollow 只依赖 'cc'。
+- 结论：**没有任何一个项目模块能在导入时抛错**。"某个模块顶层抛错导致注册失败"这一方向在仓库侧不成立。
+
+### 17.3 Canvas anchorX 异常：确认是独立场景缺陷，与脚本 missing 无关
+- 场景文件核查：Canvas 节点 [2] 的组件只有 `cc.Canvas`，**没有 UITransform**；场景里 10 个 UITransform 全在 HUD 子节点（Label/Button）上。
+- `anchorX` 是 UITransform 的属性；`Canvas.fitDesignResolution_EDITOR` 是编辑器打开场景时算 Canvas 适配的方法，需要 Canvas 节点的 UITransform——取不到（null）就报 `Cannot read properties of null (reading 'anchorX')`。
+- 时序上脚本 missing（导入阶段）先于 anchorX（开场景阶段），两者是两个独立问题。修 Canvas 只能修 anchorX，不能修脚本 missing。
+
+### 17.4 修复（只改场景文件，未动 UUID/.meta、tsconfig、代码）
+- `assets/scenes/level1-first-stubborn.scene`：新增对象 [49] `cc.UITransform`（node → Canvas [2]，contentSize 720×1280 与 designResolution 一致，anchorPoint 0.5,0.5），并挂到 Canvas 节点的 `_components`。对象数 49 → 50；6 个脚本引用逐个核对无损。
+- 校验脚本随之更新（只改期望值，不改玩法）：`tools/verify/greybox-check.mjs` 对象数期望 49 → 50；`tools/verify/retry-check.mjs` 的 tsc 路径改成 `tools/typecheck/tsconfig.json`（§16 改根 tsconfig 后它沿用的旧路径已编不过）。
+- 复测（Node）：tsc 通过、99/99、46/46、灰盒 79/79、重试 23/23。
+
+### 17.5 "importer version is lower than asset" 警告
+- 仓库 `.meta` 版本一览：全部 17 个脚本 `.meta` 是 ver 4.0.24（与编辑器第一轮自己重写的版本一致，不是警告对象）；其余手写 `.meta`（场景、贴图、文件夹、white.png）是 ver 2.2.0——警告的多个资源大概率是这些，但未见日志原文、无法确认具体是哪些文件；场景仍能打开、贴图文件经校验全部有效（WEBP/PNG 魔数正确、.json 全部合法），警告本身与脚本 missing 无直接证据关联。
+- 仍需用户磁盘上的两项检查才能定脚本根因：① project.log 里警告对应的资源名；② `temp/programming/packer-driver/targets/editor/chunks/` 里有没有编译出的脚本 chunk（有 = 编译成功、问题在注册/加载；没有 = 编译根本没跑）。
+
+### 17.6 未验证声明
+- 本次 Canvas 修复**没有经过 Cocos Creator 3.8.6 实际打开验证**（本机无编辑器）；Node 检查通过不算编辑器验证。脚本 missing 的根因仍未定位，见 17.5。

@@ -1,7 +1,7 @@
 // 第一关 3D 灰盒代码级审计（第二轮审查任务四）。
 // 跑法：先 npm run build:core，再 node tools/verify/greybox-check.mjs
 // 审的是代码和数据，不是编辑器运行：
-//  - 场景 JSON：49 个对象、0 悬空引用、相机/Canvas/绑定都在位；
+//  - 场景 JSON：50 个对象、0 悬空引用、相机/Canvas/绑定都在位；
 //    HUD 已补齐基础组件（第三轮）：8 个节点都有 UITransform，5 个 Label、
 //    1 个 ProgressBar、2 个 Button 俱全，HUD 节点挂在 Canvas 下面；
 //  - 几何体：按 LevelLoader + primitive-factory 的代码算出每个几何体的
@@ -29,7 +29,7 @@ const byId = new Map(scene.map((o, i) => [i, o]));
 const ref = (r) => (r && typeof r === 'object' && '__id__' in r ? byId.get(r.__id__) : null);
 
 console.log('== 场景 JSON 结构 ==');
-check('场景共 49 个对象（第三轮：HUD 组件 + 2 个按钮文字节点）', scene.length === 49, `实际 ${scene.length}`);
+check('场景共 50 个对象（Canvas 补 UITransform 后）', scene.length === 50, `实际 ${scene.length}`);
 // 0 悬空引用：每个 __id__ 都指到存在的对象，每个节点的 _parent 都存在
 let dangling = 0;
 for (const o of scene) {

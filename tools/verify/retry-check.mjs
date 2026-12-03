@@ -11,7 +11,7 @@ import { createRequire } from 'node:module';
 import Module from 'node:module';
 
 // 先编译，保证 dist 是最新代码
-execSync('npx tsc -p tsconfig.json', { stdio: 'ignore' });
+execSync('npx tsc -p tools/typecheck/tsconfig.json', { stdio: 'ignore' });
 
 // 把 dist 里对 'cc' 的 require 劫持到桩上
 const require = createRequire(import.meta.url);
