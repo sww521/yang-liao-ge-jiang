@@ -1,22 +1,24 @@
 // 游戏主控制器（Cocos Creator 3.x 组件）
 // 核心循环（策划书 §2）：observe → plan → charge → sprint → resolve
 // 表现层是 3D 斜俯视；物理层是 core/ 里的 2D 侧视平面，数值共用。
-// 注意：正式 3D 角色/场景模型是阶段 A 待办，这里先用锁定立绘 + 占位节点跑通流程。
+// 物理只有一份：SprintStepper（2.5D 方案 §3.4）。GameController 不再算物理，
+// 只负责收触摸 → 算蓄力 → 起 stepper → 每帧把 stepper 的位置/事件翻译成
+// 节点位置、羊动作、特效、HUD。
+// 触摸方向走 screen-mapping.ts 的相机反投影（2.5D 方案 §2.5），
+// 不再把屏幕像素向量直接当逻辑方向用。
 
 import { _decorator, Component, Node, input, Input, EventTouch, Vec2, Vec3 } from 'cc';
 import { getLevel, validateLevels } from '../core/levels';
 import { FIRST_LEVEL } from '../core/first-level';
 import { chargeFeedback } from '../core/game-state';
-import {
-    bounceVelocity, crateBreaks, launchVelocity, platePressed,
-    saltAttraction, springImpulse, stepVelocity, terrainFriction,
-} from '../core/physics';
-import { effectiveStats } from '../core/sheep-data';
+import { SprintStepper } from '../core/sprint-stepper';
+import { screenDragToLaunch, screenDragToLogicVector } from '../core/screen-mapping';
 import { LevelDef, SheepType, WoolForm, GamePhase, Vec2 as CoreVec2 } from '../core/types';
 import { SheepController } from './SheepController';
 import { LevelLoader } from './LevelLoader';
 import { HUDController } from './HUDController';
 import { EffectsController } from './EffectsController';
+import { CameraFollow, CAMERA_X_MIN, CAMERA_X_MAX } from './CameraFollow';
 
 const { ccclass, property } = _decorator;
 
@@ -34,6 +36,9 @@ export class GameController extends Component {
     @property({ type: EffectsController, tooltip: '特效控制器（不填就不播占位特效）' })
     public fx: EffectsController | null = null;
 
+    @property({ type: CameraFollow, tooltip: '相机跟随（不填就用羊位置估算相机 X）' })
+    public cameraFollow: CameraFollow | null = null;
+
     @property({ type: Number, tooltip: '最大拖动距离（逻辑单位），对应蓄力 1.0' })
     public maxPull = 260;
 
@@ -46,17 +51,11 @@ export class GameController extends Component {
     private wool: WoolForm = 'fluffy';
     private launches = 0;
 
-    // 本次冲刺里已触发过的机关（与 core/game-state.ts 的 simulateSprint 同一套“只触发一次”规则）
-    private usedSprings = new Set<number>();
-    private usedCrates = new Set<number>();
-    private usedShearing = new Set<number>();
-    private plateHit = false;
+    // 冲刺状态（物理在 SprintStepper 里，这里只留镜像和流程状态）
+    private stepper: SprintStepper | null = null;
+    private pos: CoreVec2 = { x: 120, y: 60 };
     private riskWarned = false;
 
-    // 冲刺实时状态
-    private vel: CoreVec2 = { x: 0, y: 0 };
-    private pos: CoreVec2 = { x: 120, y: 60 };
-    private airborne = false;
     private dragStart = new Vec2(0, 0);
     private dragging = false;
     private power = 0;
@@ -86,17 +85,15 @@ export class GameController extends Component {
         this.level = this.useFirstLevel ? FIRST_LEVEL : getLevel(id);
         this.phase = 'observe';
         this.launches = 0;
+        this.stepper = null;
         this.pos = { x: this.level.start.x, y: this.level.start.y };
-        this.vel = { x: 0, y: 0 };
         this.power = 0;
-        this.usedSprings.clear();
-        this.usedCrates.clear();
-        this.usedShearing.clear();
-        this.plateHit = false;
         this.riskWarned = false;
         this.levelRoot?.getComponent(LevelLoader)?.build(this.level);
         this.hud?.showLevel(this.level);
         this.syncSheepNode();
+        // 相机立即贴到出生点，不从 480 滑过来
+        this.cameraFollow?.snap();
     }
 
     /** 选羊（三只都有功能：蓬松跳跃 / 犟角突破 / 酷酷闯关） */
@@ -114,6 +111,12 @@ export class GameController extends Component {
         this.hud?.showWool(wool);
     }
 
+    /** 触摸换算用的相机 X：有 CameraFollow 就读它实际的位置，没有就按羊位置估算 */
+    private currentCameraX(): number {
+        if (this.cameraFollow) return this.cameraFollow.cameraX;
+        return Math.max(CAMERA_X_MIN, Math.min(CAMERA_X_MAX, this.pos.x));
+    }
+
     private onTouchStart(event: EventTouch): void {
         if (this.phase !== 'observe' && this.phase !== 'plan') return;
         const loc = event.getLocation();
@@ -125,8 +128,10 @@ export class GameController extends Component {
     private onTouchMove(event: EventTouch): void {
         if (!this.dragging || this.phase !== 'charge') return;
         const loc = event.getLocation();
-        // 拖动方向是冲刺方向的反方向；拉得越远蓄力越大
-        const pull = Math.hypot(loc.x - this.dragStart.x, loc.y - this.dragStart.y);
+        // 拖动长度走相机换算（逻辑单位），与 chargePower 的 maxPull 同单位；
+        // 旧代码直接拿屏幕像素当逻辑单位，方向和长度都对不上（2.5D 方案 §2.5）。
+        const drag = screenDragToLogicVector(this.dragStart.x, this.dragStart.y, loc.x, loc.y, this.currentCameraX());
+        const pull = drag ? Math.hypot(drag.x, drag.y) : 0;
         const fb = chargeFeedback(pull, this.maxPull);
         this.power = fb.power;
         this.sheepNode?.getComponent(SheepController)?.applyCharge(fb);
@@ -143,19 +148,23 @@ export class GameController extends Component {
         if (!this.dragging || this.phase !== 'charge') return;
         this.dragging = false;
         const loc = event.getLocation();
-        const pullVec = new Vec2(this.dragStart.x - loc.x, this.dragStart.y - loc.y);
-        const len = pullVec.length();
-        if (len < 24 || this.power < 0.05) {
-            // 拉得太轻：不发射，回待机
+        const launch = screenDragToLaunch(this.dragStart.x, this.dragStart.y, loc.x, loc.y, this.currentCameraX());
+        if (!launch || launch.pullLength < 24 || this.power < 0.05) {
+            // 拉得太轻：不发射，回待机（24 是逻辑单位，约等于原来 24 屏幕像素的量级）
             this.phase = 'plan';
             this.power = 0;
             this.sheepNode?.getComponent(SheepController)?.applyCharge(chargeFeedback(0));
             this.hud?.showCharge(chargeFeedback(0));
             return;
         }
-        // 冲刺方向 = 拖动方向取反（策划书 §2.1）
-        const dir = pullVec.normalize();
-        this.vel = launchVelocity(this.power, { x: dir.x, y: dir.y }, this.sheepType, this.wool);
+        // 冲刺方向 = 屏幕拖动方向取反再换算到逻辑空间（screen-mapping.ts 里已取反）
+        this.stepper = new SprintStepper({
+            level: this.level,
+            sheep: this.sheepType,
+            wool: this.wool,
+            dir: launch.dir,
+            power: this.power,
+        });
         this.launches += 1;
         this.phase = 'sprint';
         this.sprintTime = 0;
@@ -172,113 +181,62 @@ export class GameController extends Component {
     }
 
     update(dt: number): void {
-        if (this.phase !== 'sprint' || !this.sheepNode) return;
-        this.sprintTime += dt;
-        const stats = effectiveStats(this.sheepType, this.wool);
-        const terrain = this.terrainAt(this.pos.x);
-        this.airborne = this.pos.y > 60;
-        this.vel = stepVelocity(
-            { x: this.vel.x, y: this.vel.y },
-            dt,
-            terrain.kind,
-            terrain.slopeAngle ?? 0,
-            this.airborne,
-            1 - stats.slip,
-        );
-        this.pos.x += this.vel.x * dt;
-        this.pos.y += this.vel.y * dt;
+        if (this.phase !== 'sprint' || !this.sheepNode || !this.stepper) return;
+        const out = this.stepper.step(dt);
+        this.pos = { ...out.pos };
+        this.sprintTime = out.time;
+        this.syncSheepNode();
+
         // 速度线：冲得够快才画（特效层自己节流）
-        const speed = Math.hypot(this.vel.x, this.vel.y);
-        if (speed > 650) {
-            this.fx?.playEffect({ kind: 'speed-lines', x: this.pos.x, y: this.pos.y, intensity: Math.min(1, speed / 900), at: this.sprintTime });
+        if (out.speed > 650) {
+            this.fx?.playEffect({ kind: 'speed-lines', x: out.pos.x, y: out.pos.y, intensity: Math.min(1, out.speed / 900), at: out.time });
         }
         // 落地
-        if (this.pos.y <= 60 && this.vel.y < 0) {
-            const impact = -this.vel.y;
-            this.pos.y = 60;
-            this.vel.y = -this.vel.y * stats.restitution;
-            if (Math.abs(this.vel.y) < 60) this.vel.y = 0;
-            this.vel.x *= Math.max(0, 1 - terrainFriction(terrain.kind) * (1 - stats.slip) * dt * 4);
+        if (out.landImpact > 0) {
             this.sheepNode.getComponent(SheepController)?.onLand();
-            if (impact >= 120) this.fx?.dust(this.pos.x, 60, Math.min(1, impact / 800));
-            if (Math.abs(this.vel.x) < 20 && this.vel.y === 0) {
-                const atFlag = Math.hypot(this.pos.x - this.level.flag.x, this.pos.y - this.level.flag.y) <= this.level.flagRadius;
-                if (atFlag && this.plateOk()) { this.resolve(true); return; }
-                if (atFlag) { this.resolve(false, '门没开！先踩一下压力板'); return; }
-                this.resolve(false);
-                return;
-            }
+            if (out.landImpact >= 120) this.fx?.dust(out.pos.x, 60, Math.min(1, out.landImpact / 800));
         }
-        // 机关（与 core/game-state.ts 的 simulateSprint 同一套规则，表现层同步播特效）
-        for (let i = 0; i < this.level.mechanisms.length; i++) {
-            const m = this.level.mechanisms[i];
-            const dx = this.pos.x - m.x;
-            const dy = this.pos.y - m.y;
-            const dist = Math.hypot(dx, dy);
-            if (m.kind === 'spring' && !this.usedSprings.has(i) && dist < 70 && this.vel.y <= 0) {
-                this.usedSprings.add(i);
-                const imp = springImpulse(m.angle ?? 90, m.power ?? 700);
-                this.vel.x += imp.x;
-                this.vel.y = Math.max(this.vel.y, imp.y);
+        // 机关事件 → 羊动作 + 特效（stepper 的事件格式与合并前 simulateSprint 一致）
+        for (const e of out.events) {
+            const [kind, arg] = e.split(':');
+            const x = Number(arg) || 0;
+            if (kind === 'spring') {
                 this.sheepNode.getComponent(SheepController)?.onSpring();
-                this.fx?.spring(m.x, 60);
-            } else if (m.kind === 'stone' && dist < stats.radius + 30 && this.vel.x > 0) {
-                this.vel = bounceVelocity(this.vel, { x: -1, y: 0 }, stats.restitution);
-                this.pos.x = m.x - stats.radius - 30;
+                this.fx?.spring(x, 60);
+            } else if (kind === 'stone') {
                 this.sheepNode.getComponent(SheepController)?.onCollide();
-                this.fx?.stars(m.x, 110);
-            } else if (m.kind === 'crate' && !this.usedCrates.has(i) && dist < stats.radius + 34) {
-                this.usedCrates.add(i);
-                const impact = Math.hypot(this.vel.x, this.vel.y);
-                if (crateBreaks(impact, stats.mass, m.hp ?? 1)) {
-                    this.fx?.playEffect({ kind: 'crate-fragments', x: m.x, y: 80, intensity: 1, at: this.sprintTime });
-                    this.fx?.stars(m.x, 110, 0.6);
-                } else {
-                    this.vel.x *= 0.7;
-                    this.vel.y *= 0.7;
-                    this.fx?.dust(m.x, 60, 0.8);
-                }
-            } else if (m.kind === 'salt' && dist < (m.radius ?? 160)) {
-                this.vel = saltAttraction(this.vel, { x: m.x - this.pos.x, y: m.y - this.pos.y }, dist, m.radius ?? 160, dt);
-            } else if (m.kind === 'shearing' && !this.usedShearing.has(i) && dist < 60) {
-                this.usedShearing.add(i);
-                this.switchWool(this.wool === 'fluffy' ? 'slim' : 'fluffy');
+                this.fx?.stars(x, 110);
+            } else if (kind === 'crate-break') {
+                this.fx?.playEffect({ kind: 'crate-fragments', x, y: 80, intensity: 1, at: out.time });
+                this.fx?.stars(x, 110, 0.6);
+            } else if (kind === 'crate-push') {
+                this.fx?.dust(x, 60, 0.8);
+            } else if (kind === 'shearing') {
                 this.sheepNode.getComponent(SheepController)?.onWoolPuff();
-            } else if (m.kind === 'plate' && dist < 70 && this.pos.y <= 70) {
-                if (platePressed(stats.mass, m.requiredMass ?? 1.0) && !this.plateHit) {
-                    this.plateHit = true;
-                    this.fx?.stars(m.x, 90, 0.5);
-                }
+            } else if (kind === 'plate') {
+                // 踩板时羊就在板子上，用羊的位置播特效
+                this.fx?.stars(out.pos.x, 90, 0.5);
             }
         }
-        // 终点 / 掉落 / 超时（有压力板的关卡：没踩板，旗子不算数）
-        if (Math.hypot(this.pos.x - this.level.flag.x, this.pos.y - this.level.flag.y) <= this.level.flagRadius && this.plateOk()) {
-            this.resolve(true);
-            return;
-        }
-        if (this.pos.y < this.level.killY || this.pos.x > 1000 || this.pos.x < -60 || this.sprintTime > 6) {
-            this.resolve(false);
-            return;
-        }
-        this.syncSheepNode();
-    }
+        // 剪毛站可能在半路改了羊毛形态：同步给表现层和 HUD
+        if (out.wool !== this.wool) this.switchWool(out.wool);
 
-    /** 有压力板的关卡是否已踩板（没板子的关卡永远算通过） */
-    private plateOk(): boolean {
-        if (!this.level.mechanisms.some((m) => m.kind === 'plate')) return true;
-        return this.plateHit;
-    }
-
-    private terrainAt(x: number) {
-        for (const t of this.level.terrains) {
-            if (x >= t.x0 && x <= t.x1) return t;
+        if (out.done) {
+            if (out.result.kind === 'win') {
+                this.resolve(true);
+            } else if (out.result.kind === 'lose') {
+                const reason =
+                    out.result.reason === 'plate-missed' ? '门没开！先踩一下压力板' :
+                    out.result.reason === 'fell' ? '掉下去了！' :
+                    out.result.reason === 'timeout' ? '超时了！' :
+                    '没冲到终点，再拉一次！';
+                this.resolve(false, reason);
+            }
         }
-        return this.level.terrains[0];
     }
 
     private resolve(win: boolean, reason?: string): void {
         this.phase = 'resolve';
-        this.vel = { x: 0, y: 0 };
         if (win) {
             const stars = this.launches <= 1 ? 3 : this.launches === 2 ? 2 : 1;
             this.hud?.showWin(stars);
@@ -291,22 +249,22 @@ export class GameController extends Component {
 
     /** 重试：回出生点，羊毛形态保留（剪毛站的切换不重置），机关状态重置 */
     public retry(): void {
+        this.stepper = null;
         this.pos = { x: this.level.start.x, y: this.level.start.y };
-        this.vel = { x: 0, y: 0 };
         this.power = 0;
-        this.usedSprings.clear();
-        this.usedCrates.clear();
-        this.usedShearing.clear();
-        this.plateHit = false;
         this.riskWarned = false;
         this.phase = 'plan';
         this.syncSheepNode();
         this.hud?.showLevel(this.level);
+        this.cameraFollow?.snap();
     }
 
     private syncSheepNode(): void {
         if (!this.sheepNode) return;
-        // 逻辑坐标 → 3D 斜俯视表现坐标：这里先做等比映射，正式 3D 场景按相机标定
-        this.sheepNode.setPosition(new Vec3(this.pos.x, this.pos.y, 0));
+        // 逻辑坐标 → 3D 斜俯视表现坐标：(x, y, 0)，见 2.5D 方案 §2.2。
+        // 经 SheepController.setBasePosition 同步基准位置，蓄力抖动不再累加偏移。
+        const sheep = this.sheepNode.getComponent(SheepController);
+        if (sheep) sheep.setBasePosition(this.pos.x, this.pos.y);
+        else this.sheepNode.setPosition(new Vec3(this.pos.x, this.pos.y, 0));
     }
 }

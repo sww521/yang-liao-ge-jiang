@@ -4,6 +4,12 @@
 
 import { FIRST_LEVEL, FIRST_LEVEL_SHEEP } from './dist/scripts/core/first-level.js';
 import { LevelSession } from './dist/scripts/core/game-state.js';
+import {
+    screenDragToLaunch, screenDragToLogicDir, screenPointToLogic,
+} from './dist/scripts/core/screen-mapping.js';
+
+function angleDeg(v) { return (Math.atan2(v.y, v.x) * 180) / Math.PI; }
+function close(a, b, tol) { return Math.abs(a - b) <= tol; }
 
 let pass = 0;
 let fail = 0;
@@ -69,6 +75,49 @@ const winsNoSpring = winsFor(noSpring);
 console.log(`  去掉弹簧后获胜档位：${winsNoSpring.join(' / ') || '（全档都输）'}`);
 check('去掉弹簧后获胜窗口变小或消失（弹簧是必需的）', winsNoSpring.length < wins.length,
     `有弹簧 ${wins.join('/')}，无弹簧 ${winsNoSpring.join('/')}`);
+
+console.log('== 触摸方向换算（screen-mapping.ts，相机反投影，2.5D 方案 §2.5） ==');
+// 屏幕中心点反投影回逻辑平面：(360,640) 应对着关卡正中地面 (480, 57.6)
+const center = screenPointToLogic(360, 640, 480);
+check('屏幕中心 → 逻辑 (480, 57.6)', center !== null && close(center.x, 480, 0.01) && close(center.y, 57.6, 0.01),
+    JSON.stringify(center));
+// 水平拖在任何位置都是纯 X 方向
+const hRight = screenDragToLogicDir(200, 640, 300, 640, 197);
+check('水平向右拖 → 逻辑 (1, 0)', hRight !== null && close(hRight.x, 1, 1e-9) && close(hRight.y, 0, 1e-9),
+    JSON.stringify(hRight));
+const hLeft = screenDragToLogicDir(300, 640, 200, 640, 197);
+check('水平向左拖 → 逻辑 (-1, 0)', hLeft !== null && close(hLeft.x, -1, 1e-9) && close(hLeft.y, 0, 1e-9),
+    JSON.stringify(hLeft));
+// 竖直拖在屏幕正中那一列是纯 Y 方向
+const vUp = screenDragToLogicDir(360, 640, 360, 740, 197);
+check('正中竖直向上拖 → 逻辑 (0, 1)', vUp !== null && close(vUp.x, 0, 1e-9) && close(vUp.y, 1, 1e-9),
+    JSON.stringify(vUp));
+// 45° 斜拖：屏幕上 45°，到逻辑里不是 45°（实测约 51.2°，见 screen-mapping.ts）
+// 拖动本身朝左下（约 -128.8°），取反后的冲刺方向约 51.2°
+const diag = screenDragToLogicDir(300, 700, 200, 600, 197);
+check('45° 斜拖 → 逻辑方向约 -128.8°（不是 -135°）',
+    diag !== null && close(angleDeg(diag), -128.76, 1.0), diag ? `角度 ${angleDeg(diag).toFixed(2)}°` : 'null');
+const launch = screenDragToLaunch(300, 700, 200, 600, 197);
+check('同一拖动的冲刺方向约 51.2°（不是 45°）',
+    launch !== null && close(angleDeg(launch.dir), 51.24, 1.0), launch ? `角度 ${angleDeg(launch.dir).toFixed(2)}°` : 'null');
+check('100 像素 45° 拖动的逻辑长度约 93.3（不是 100）',
+    launch !== null && close(launch.pullLength, 93.31, 1.0), launch ? `长度 ${launch.pullLength.toFixed(2)}` : 'null');
+// 相机跟随时：同一屏幕拖动在相机 X=197 和 X=763 时换算结果相同（平移不变）
+const diagFar = screenDragToLogicDir(300, 700, 200, 600, 763);
+check('相机 X=197 与 X=763 时同一拖动方向相同',
+    diag !== null && diagFar !== null && close(diag.x, diagFar.x, 1e-9) && close(diag.y, diagFar.y, 1e-9),
+    JSON.stringify(diagFar));
+// 零长度拖动返回 null，不发射
+check('零长度拖动返回 null', screenDragToLogicDir(200, 640, 200, 640, 197) === null);
+check('零长度拖动无冲刺输入', screenDragToLaunch(200, 640, 200, 640, 197) === null);
+// 局部比例：羊附近 X 约 0.55、Y 约 0.74 逻辑单位/像素（不是 2.5D 方案初版的 1.33/0.5）
+const p0 = screenPointToLogic(200, 640, 197);
+const px = screenPointToLogic(201, 640, 197);
+const py = screenPointToLogic(200, 641, 197);
+check('羊附近 X 比例约 0.55 逻辑单位/像素',
+    p0 !== null && px !== null && close(px.x - p0.x, 0.548, 0.01), px && p0 ? `${(px.x - p0.x).toFixed(3)}` : 'null');
+check('羊附近 Y 比例约 0.74 逻辑单位/像素',
+    p0 !== null && py !== null && close(py.y - p0.y, 0.736, 0.01), py && p0 ? `${(py.y - p0.y).toFixed(3)}` : 'null');
 
 console.log(`\n第一关扫测：${pass} 通过，${fail} 失败`);
 if (fail > 0) process.exit(1);

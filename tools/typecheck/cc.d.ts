@@ -31,6 +31,7 @@ declare module 'cc' {
         setScale(x: number | Vec3, y?: number, z?: number): void;
         addComponent<T>(ctor: new () => T): T;
         getComponent<T>(ctor: new () => T): T | null;
+        getChildByName(name: string): Node | null;
         on(type: string, callback: (...args: any[]) => void, target?: unknown): void;
         destroy(): void;
     }
@@ -45,6 +46,27 @@ declare module 'cc' {
         spriteFrame: SpriteFrame | null;
     }
     export class SpriteFrame {}
+    // ---- 3D 几何体骨架用的声明（primitive-factory.ts）----
+    // ⚠️ 未经编辑器实测：以下 API 名字是按 Cocos Creator 3.8 公开 API 写的，
+    // 本机没有编辑器，无法核对。第一次在编辑器里打开如果报 API 不存在，
+    // 以编辑器报错为准改这里，不要改调用方。
+    export class Mesh {
+        assignPrimitive(primitive: unknown): void;
+    }
+    export class MeshRenderer extends Component {
+        mesh: Mesh | null;
+        material: Material | null;
+    }
+    export class Material {
+        initialize(options: { effectName?: string }): void;
+        setProperty(name: string, value: unknown): void;
+    }
+    export const primitive: {
+        box(options: { width: number; height: number; length: number }): unknown;
+        sphere(options: { radius: number; segments?: number }): unknown;
+        cylinder(options: { radiusTop: number; radiusBottom: number; height: number; segments?: number }): unknown;
+        plane(options: { width: number; length: number }): unknown;
+    };
     export class Label extends Component {
         string: string;
         fontSize: number;

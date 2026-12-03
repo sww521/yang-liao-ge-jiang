@@ -43,7 +43,7 @@
 1. Creator 菜单 → 项目 → 构建发布 → 平台选 **微信小游戏**。
 2. 构建模板已放在 `build-templates/wechatgame/`：
    - `game.json`：竖屏（`deviceOrientation: portrait`）
-   - `project.config.json`：AppID 已填 `wx0000000000000000`
+   - `project.config.json`：AppID 是占位符 `wx0000000000000000`，**不能用于正式构建**，使用前须换成你自己的真实微信小游戏 AppID
 3. 构建产物用微信开发者工具导入，AppID 用上面这个。
 
 ## 已实现
@@ -79,8 +79,8 @@
 
 | 位置 | 说明 |
 |---|---|
-| `assets/scripts/core/` | 纯 TS 核心：`types`、`sheep-data`、`physics`、`levels`、`game-state`（不依赖引擎，可独立编译测试） |
-| `assets/scripts/components/` | Cocos 组件：`GameController`（主流程+触摸）、`SheepController`（表现反馈）、`LevelLoader`（按数据生成关卡）、`HUDController`（蓄力条/羊毛状态/结果） |
+| `assets/scripts/core/` | 纯 TS 核心：`types`、`sheep-data`、`physics`、`levels`、`game-state`（不依赖引擎，可独立编译测试）、`sprint-stepper`（唯一一份冲刺物理，2026-12-03 新建）、`screen-mapping`（触摸方向相机反投影换算，2026-12-03 新建） |
+| `assets/scripts/components/` | Cocos 组件：`GameController`（主流程+触摸）、`SheepController`（表现反馈）、`LevelLoader`（按数据生成关卡）、`HUDController`（蓄力条/羊毛状态/结果）、`CameraFollow`（相机跟随羊，2026-12-03 新建）、`primitive-factory`（3D 几何体生成，2026-12-03 新建） |
 | `assets/textures/` | 占位立绘：三只定死角色的透明底 PNG + 草地主界面图 + 三张角色 turnaround 参考图（`.webp`，设计参考） |
 | `assets/docs/character-design.md` | 角色视觉定稿（阶段 A）：三只羊原创设计规格 + 3D 模型 brief |
 | `assets/scenes/main.scene` | 手写场景骨架（Canvas / Game / HUD / Sheep / LevelRoot） |
@@ -123,9 +123,12 @@
 - **没有在 Cocos Creator 里打开过**：本机没装 Creator。`main.scene` 是手写骨架，编辑器必须重存一次才能算数；
   组件属性（立绘槽位、HUD 引用）也需要在编辑器里绑定。
 - **没有在微信开发者工具里编译过**，没有模拟器画面，没有真机手感（拖拽力度、帧率、内存、包体）。
-- **没有 3D 模型**：现在用的是 2D 立绘占位。正式 3D 角色是阶段 A 待办——
+- **没有 3D 模型**：第一关场景现在是 3D 几何体骨架（浮岛盒子、羊球体、木箱立方体、弹簧圆柱、终点旗），
+  不是 2D 立绘占位；但**正式美术模型仍缺**（羊 3k–6k 面 + 9 个动画等，见 `assets/docs/fluffy-sheep-3d-model-spec.md`）。
   策划书自己也写了：概念图不能当模型用，白球羊参考图只是美术方向参考、不能直接商用，
   正式角色要重新设计头身比例、五官、耳朵、羊毛簇形，并做相似性检索和知识产权审查。
+- **3D 几何体 API 未经编辑器实测**：`primitive-factory.ts` 用的 `primitive` / `Mesh.assignPrimitive` /
+  `builtin-standard` 名字是按 Cocos Creator 3.8 公开 API 写的，本机没装编辑器；第一次打开报错只改这一个文件。
 
 ## 待办（按策划书 §11 里程碑）
 
@@ -145,11 +148,17 @@ npm install          # 装 TypeScript（已装好 5.6.3）
 npm run typecheck    # tsc --noEmit
 npm run build:core   # 编译核心层到 tools/verify/dist
 npm test             # 关卡扫测（69 项断言）
-node tools/verify/sweep-level1.mjs   # 第一关扫测（12 项断言，需先 build:core）
+node tools/verify/sweep-level1.mjs   # 第一关扫测（24 项断言，需先 build:core）
 ```
 
-## 第一关扫测结果（2026-12-03，12/12 通过）
+## 第一关扫测结果（2026-12-03，24/24 通过）
 
 - 蓬松羊获胜窗口 0.3–1.0（中拉 0.4–0.6 能赢）；拉太轻 0.05 必输。
 - 获胜冲刺里撞碎过木箱且触发过弹簧；**去掉弹簧后全档都输**（弹簧是必需的，不是摆设）。
+- 2026-12-03 落地新增 12 项触摸方向换算测试：屏幕中心 → 逻辑 (480, 57.6)；水平拖 → 精确 (±1, 0)；
+  正中竖直拖 → 精确 (0, 1)；45° 斜拖 → 冲刺方向约 51.2°（不是 45°）；相机 X=197 与 763 时方向相同；
+  零拖动返回 null；羊附近局部比例 X 0.55 / Y 0.74 逻辑单位/像素。
+  注意：满蓄力现在约需拖 283–474 屏幕像素（看角度），比原来 260 像素长，真机上要重验手感。
+- 2026-12-03 落地：`SprintStepper` 合并（获胜窗口一档不差）、`CameraFollow` 已接进第一关场景、
+  `LevelLoader` / `SheepController` 改成 3D 几何体骨架。详见 `DELIVERY-LEVEL1.md` §9 与 `assets/docs/2.5d-plan.md` §9。
 - 调参记录：弹簧 500/80° 时旗子在地面、去掉弹簧也能赢；改成旗子抬高到 y=200（土坡上）+ 弹簧 700/80° 后弹簧才成为必需品；弹簧 780 时飞过头。见 `assets/scripts/core/first-level.ts` 注释。

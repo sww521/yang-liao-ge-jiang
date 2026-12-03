@@ -1,12 +1,15 @@
 // 羊的表现控制器（Cocos Creator 3.x 组件）
 // 蓄力反馈（策划书 §2.3）：轻拉微仰 / 中拉绳紧毛抖 / 重拉蹄滑表情认真
-// 正式 3D 模型到位前，先用锁定立绘（Sprite）+ 缩放/旋转做反馈；动画分镜见策划书 §8。
+// 3D 骨架：没有立绘时用一个奶白球体当羊身（primitive-factory），正式 3D 模型
+// 到了就把球体换成模型；Sprite 路径只留作兼容，球体和立绘不同时出现。
+// 动画分镜见策划书 §8。
 
 import { _decorator, Component, Node, Sprite, SpriteFrame, Vec3, tween } from 'cc';
 import { ChargeFeedback } from '../core/game-state';
 import { EffectKind } from '../core/effects';
 import { SheepType, WoolForm } from '../core/types';
 import { SHEEP_DEFS } from '../core/sheep-data';
+import { PRIMITIVE_COLORS, sphereNode } from './primitive-factory';
 
 const { ccclass, property } = _decorator;
 
@@ -27,6 +30,31 @@ export class SheepController extends Component {
     private type: SheepType = 'fluffy';
     private wool: WoolForm = 'fluffy';
     private shakeTime = 0;
+    /** 羊节点的基准位置（逻辑坐标，GameController.syncSheepNode 每帧同步）。
+     * 蓄力抖动只在这个基准上加偏移，不直接改当前位置——旧代码每调一次就在
+     * 当前坐标上累加 sin()*3，抖几十帧就漂走了（2.5D 方案 §3.4 发现的 bug）。 */
+    private basePos = new Vec3(0, 0, 0);
+
+    /** GameController 每帧调：同步基准位置（逻辑坐标 → 节点位置） */
+    public setBasePosition(x: number, y: number): void {
+        this.basePos.set(x, y, 0);
+        this.node.setPosition(this.basePos);
+    }
+
+    onLoad(): void {
+        this.ensure3DBody();
+    }
+
+    /** 3D 骨架：没有立绘时给羊挂一个奶白球体当身体（半径 = 羊的逻辑半径，
+     * 球心在节点上方一个半径处，球底正好贴地面）。已有立绘时不建球体，
+     * 正式 3D 模型到了把这个方法整段删掉，改挂模型。 */
+    private ensure3DBody(): void {
+        if (this.sprite && this.sprite.spriteFrame) return;
+        if (this.node.getChildByName('Sheep3DBody')) return;
+        const radius = SHEEP_DEFS[this.type].radius;
+        const body = sphereNode('Sheep3DBody', radius, PRIMITIVE_COLORS.sheepCream, 0, radius, 0);
+        body.parent = this.node;
+    }
 
     /** 换羊 / 换羊毛形态：换立绘 + 体型缩放（瘦毛更窄） */
     public applySheep(type: SheepType, wool: WoolForm): void {
@@ -45,8 +73,8 @@ export class SheepController extends Component {
         const base = this.wool === 'slim' ? 0.78 : 1.0;
         this.node.setScale(new Vec3(base * shake, base * (2 - shake), 1));
         if (fb.risk) {
-            // 高风险区：蹄子打滑——左右小抖动
-            this.node.setPosition(new Vec3(this.node.position.x + Math.sin(this.shakeTime * 40) * 3, this.node.position.y, 0));
+            // 高风险区：蹄子打滑——在基准位置上左右小抖动，不累加
+            this.node.setPosition(new Vec3(this.basePos.x + Math.sin(this.shakeTime * 40) * 3, this.basePos.y, 0));
         }
     }
 
