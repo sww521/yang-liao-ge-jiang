@@ -63,7 +63,7 @@ for (const [cls, file] of Object.entries({
     EffectsController: 'assets/scripts/components/EffectsController.ts.meta',
     CameraFollow: 'assets/scripts/components/CameraFollow.ts.meta',
 })) {
-    SCRIPT_UUID_TO_CLASS[JSON.parse(readFileSync(file, 'utf8')).uuid] = cls;
+    SCRIPT_UUID_TO_CLASS[JSON.parse(readFileSync(file, 'utf8')).uuid.replace(/-/g, '')] = cls; // .meta 里是带横杠的 UUID，场景里是不带横杠的 32 位，去横杠再对
 }
 const typeOf = (o) => SCRIPT_UUID_TO_CLASS[o?.__type__] ?? o?.__type__;
 const findNode = (name) => nodes.find((n) => n._name === name);

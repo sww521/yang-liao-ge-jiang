@@ -32,7 +32,7 @@
 | `assets/textures/` | 蓬松羊三视图参考（`fluffy-sheep-turnaround-front/side/back.webp`，设计参考，不是模型）；三只羊立绘（第一关场景**不用**，只保留在工程里）；主界面图 |
 | `assets/models/` | **不存在**——真实 3D 模型还没做，模型到位后放 `assets/models/fluffy-sheep/` |
 | `assets/docs/` | `character-design.md`（三只羊定稿）、`fluffy-sheep-3d-model-spec.md`（蓬松羊建模规格）、`windows-setup.md`（Windows 操作指南） |
-| `build-templates/wechatgame/` | 微信小游戏构建模板（`game.json` 竖屏 + `project.config.json`，AppID `wx0000000000000000`，仅本地工程；公开仓库为占位符） |
+| `build-templates/wechatgame/` | 微信小游戏构建模板（`game.json` 竖屏 + `project.config.json`，AppID 是占位符 `wx0000000000000000`，**不能用于正式构建**，须换成你自己的真实 AppID） |
 | `tools/verify/` | `sweep.mjs`（10 关扫测，99/99：69 原有 + 30 新增混合帧率等价）、`sweep-level1.mjs`（第一关扫测，46/46）、`greybox-check.mjs`（第一关灰盒审计，79/79，第三轮新增 HUD 审计、第四轮新增 PauseButton 隐藏与 retry 重建审计）、`retry-check.mjs`（重试按钮 Node 级检查，23/23，第四轮新增） |
 
 ## 4. 蓬松羊 3D 建模规格
@@ -50,7 +50,7 @@
 1. 装 Cocos Creator **3.8.x**（工程写的是 3.8.6）。
 2. 打开工程文件夹 `yang-liao-ge-jiang/`，等编辑器重存场景。
 3. 打开 `level1-first-stubborn.scene`，检查 GameController 的 `useFirstLevel` 已打勾，点运行试玩第一关。
-4. 菜单 → 项目 → 构建发布 → 平台选微信小游戏 → AppID `wx0000000000000000`（仅本地工程；公开仓库是占位符，不能直接构建）→ 构建。
+4. 菜单 → 项目 → 构建发布 → 平台选微信小游戏 → AppID 填你自己的真实 AppID（仓库里是占位符 `wx0000000000000000`，不能用）→ 构建。
 5. 微信开发者工具导入构建产物 `build/wechatgame/`（不是 Cocos 工程文件夹），编译、真机试玩。
 
 > **2026-12-03 新增：2.5D 实施方案见 `assets/docs/2.5d-plan.md`**——场景可打开性审计（本轮重做）、
@@ -374,3 +374,36 @@
 4. 冲一次，撞碎木箱（或输一局），点重试：确认羊回出生点、木箱恢复了、蓄力条清零（§13.3）。
 5. 按 §10.5 拍两张运行截图（静态 + 冲刺中）发回来。
 6. 再做 §10.4 的真机核对清单，对盲拉（§10.6 第 2 条）定方案，都确认后再走微信构建。
+
+## §14 编辑器 UUID 重映射（2026-12-03 21:16，用户提供编辑器生成的编号后修复）
+
+### 14.1 根因（已证实，不是猜测）
+- 我们手写的全部 `.meta` 文件格式是错的：`ver: "2.2.0"`、`imported: false`、`files: {}`，是照贴图格式抄的。
+- 编辑器导入时把所有脚本 `.meta` 整个重写：`ver` 变成 `"4.0.24"`、`imported` 变成 `true`，并给每个脚本发了一个**全新的 UUID**。场景里写的旧 UUID 全世界都不存在了，所以 6 个脚本同时报 Missing class。
+- 证据：用户用记事本打开的 `GameController.ts.meta`（编辑器重写后）显示 `uuid: "07da3a48-cbf7-40c6-a5d9-71fac0322b15"`、`ver: "4.0.24"`、`imported: true`；其余 5 个同样。
+- 附带结论：脚本本身在编辑器里编译是过的（`imported: true`），问题只在编号对不上，不用改代码。
+
+### 14.2 新旧 UUID 对照（场景里写不带横杠的 32 位，`.meta` 里写带横杠的）
+| 脚本 | 旧（已作废） | 新（编辑器生成） |
+|---|---|---|
+| GameController | 90c29f6e4b9f4b6db75b95954a85f1a2 | 07da3a48-cbf7-40c6-a5d9-71fac0322b15 |
+| HUDController | bfff91de91af4e7e8124bd01e5521af2 | 62609373-4fbd-4181-b2e7-9f76201ae7a8 |
+| SheepController | 233a81ddb81d4064b8cde8f30e9c9efe | 815da8e8-9ad3-448a-8226-6c0e21d1a047 |
+| LevelLoader | c92b775e93c844888446607745610e05 | 912c88ea-e11a-4b59-8047-1f23952e1fdf |
+| EffectsController | 3a0c262b9b074e33855e727cc3e8c987 | 2c05754e-a0e9-4113-8f8c-44a66998ad11 |
+| CameraFollow | a665d258cdeb4e08aa14dd6a3f323f21 | 7423b9f7-c6a3-4372-a8bb-82953ee460e9 |
+
+### 14.3 改动
+- 两个场景的 `__type__` 全改成新编号（不带横杠）：level1 6 处、main 4 处，旧编号残留 0。
+- 6 个组件 `.meta` 按编辑器格式重写（`ver: "4.0.24"`、`imported: true`、`files: []`、`subMetas: {}`、`userData.simulateGlobals: []`），UUID 用编辑器生成的。
+- 其余 11 个脚本 `.meta`（core 10 个 + primitive-factory）同样改成编辑器格式，UUID 保持原样（它们只被相对路径 import，不被场景引用，编辑器即使重生成也不影响）。
+- 贴图、场景的 `.meta` 没动：编辑器重生成它们的 UUID 也无害（场景里没有任何贴图 UUID 引用，white.png 是运行时按路径加载）。
+- 灰盒审计脚本修了一个连带问题：`.meta` 的 UUID 是带横杠的，场景里是不带横杠的，反查时要先去横杠，否则 20 项绑定检查全误报（已修回 79/79）。
+
+### 14.4 复测（Node 校验，不是编辑器运行）
+- tsc 通过；`npm test` 99/99；第一关 46/46；灰盒 79/79；重试 23/23。
+
+### 14.5 用户操作（新包）
+- 旧工程文件夹整个删掉，解压新包重新导入，不要覆盖。
+- 打开 level1-first-stubborn.scene，Console 里 6 个脚本的 Missing class 红错应当清零；`importer version is lower than asset` 黄警告应当大幅减少（脚本的不再出现）。
+- 教训：以后不要再手写 `.meta` 文件，编号和版本号以编辑器生成为准；新加脚本先在编辑器里建，让它自己生成 `.meta`，再把编号抄进场景。

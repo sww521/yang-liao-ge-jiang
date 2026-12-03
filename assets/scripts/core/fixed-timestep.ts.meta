@@ -1,7 +1,11 @@
 {
-  "files": {},
-  "imported": false,
+  "ver": "4.0.24",
   "importer": "typescript",
+  "imported": true,
   "uuid": "d71478a41d7a46ca97e27cc251101163",
-  "ver": "2.2.0"
+  "files": [],
+  "subMetas": {},
+  "userData": {
+    "simulateGlobals": []
+  }
 }
