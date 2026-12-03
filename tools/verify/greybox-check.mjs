@@ -51,8 +51,21 @@ check('全部节点无零缩放', nodes.every((n) => {
 }));
 check('全部节点父节点可解析', nodes.every((n) => n._parent === null || ref(n._parent) !== undefined));
 
+// 脚本组件在场景里的 __type__ 是脚本资源 UUID（不是类名），按 .meta 反查类名
+const SCRIPT_UUID_TO_CLASS = {};
+for (const [cls, file] of Object.entries({
+    GameController: 'assets/scripts/components/GameController.ts.meta',
+    HUDController: 'assets/scripts/components/HUDController.ts.meta',
+    SheepController: 'assets/scripts/components/SheepController.ts.meta',
+    LevelLoader: 'assets/scripts/components/LevelLoader.ts.meta',
+    EffectsController: 'assets/scripts/components/EffectsController.ts.meta',
+    CameraFollow: 'assets/scripts/components/CameraFollow.ts.meta',
+})) {
+    SCRIPT_UUID_TO_CLASS[JSON.parse(readFileSync(file, 'utf8')).uuid] = cls;
+}
+const typeOf = (o) => SCRIPT_UUID_TO_CLASS[o?.__type__] ?? o?.__type__;
 const findNode = (name) => nodes.find((n) => n._name === name);
-const findComp = (type) => scene.find((o) => o.__type__ === type);
+const findComp = (type) => scene.find((o) => typeOf(o) === type);
 
 console.log('== Canvas 与相机 ==');
 const canvas = findComp('cc.Canvas');
@@ -82,7 +95,7 @@ check('CameraFollow 平滑速度 4', follow && follow.smooth === 4);
 const loader = findComp('LevelLoader');
 check('LevelLoader 挂在 LevelRoot 上', loader && ref(loader.node)?._name === 'LevelRoot');
 const sheepNode = findNode('Sheep');
-const sheepComp = scene.find((o) => o.__type__ === 'SheepController');
+const sheepComp = scene.find((o) => typeOf(o) === 'SheepController');
 check('Sheep 节点在，带 SheepController', sheepNode !== undefined && sheepComp !== undefined);
 check('Sheep 节点在出生点 (120, 60, 0)',
     sheepNode && close(sheepNode._position.x, 120, 0.01) && close(sheepNode._position.y, 60, 0.01) && close(sheepNode._position.z, 0, 0.01),
@@ -128,7 +141,7 @@ const hudComp = findComp('HUDController');
 const compOf = (nodeName, type) => {
     const n = findNode(nodeName);
     if (!n) return null;
-    return n._components.map((c) => ref(c)).find((o) => o && o.__type__ === type) ?? null;
+    return n._components.map((c) => ref(c)).find((o) => o && typeOf(o) === type) ?? null;
 };
 const nodeHas = (nodeName, type) => compOf(nodeName, type) !== null;
 for (const n of ['LevelLabel', 'TeachingLabel', 'ChargeBar', 'ChargeLabel', 'WoolLabel', 'ResultLabel', 'RetryButton', 'PauseButton']) {
@@ -157,7 +170,7 @@ check('按钮文字子节点在按钮节点下面',
     ref(findNode('RetryButtonLabel')._parent)?._name === 'RetryButton'
     && ref(findNode('PauseButtonLabel')._parent)?._name === 'PauseButton');
 // HUDController 绑定：Label/ProgressBar 类型的属性指向组件对象，Node 类型的指向节点
-const expectComp = (prop, type) => hudComp && ref(hudComp[prop])?.__type__ === type;
+const expectComp = (prop, type) => hudComp && typeOf(ref(hudComp[prop])) === type;
 check('HUDController.levelLabel 指向 Label 组件', expectComp('levelLabel', 'cc.Label'));
 check('HUDController.teachingLabel 指向 Label 组件', expectComp('teachingLabel', 'cc.Label'));
 check('HUDController.chargeBar 指向 ProgressBar 组件', expectComp('chargeBar', 'cc.ProgressBar'));
@@ -169,7 +182,7 @@ check('HUDController.retryButton 指向 RetryButton 节点',
 check('HUDController.pauseButton 指向 PauseButton 节点',
     hudComp && ref(hudComp.pauseButton)?._name === 'PauseButton');
 // GameController.hud 是 HUDController 类型：指向组件对象（第三轮修正：原来指向 HUD 节点）
-check('GameController.hud 指向 HUDController 组件', gc && ref(gc.hud)?.__type__ === 'HUDController');
+check('GameController.hud 指向 HUDController 组件', gc && typeOf(ref(gc.hud)) === 'HUDController');
 // HUD 节点位置都在 Canvas 范围内（x -360..360，y -640..640）
 const inCanvas = ['LevelLabel', 'TeachingLabel', 'ChargeBar', 'ChargeLabel', 'WoolLabel', 'ResultLabel', 'RetryButton', 'PauseButton']
     .every((n) => {

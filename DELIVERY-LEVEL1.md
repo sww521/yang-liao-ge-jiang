@@ -278,3 +278,35 @@
 ### 11.9 提交
 
 本轮改动在本地工程，未推 GitHub（按任务要求由用户推）。改动文件见 §11.2；测试结果：`tsc --noEmit` 通过、`npm test` 99/99、第一关扫测 46/46、灰盒审计 73/73。以上全是本机 Node 逻辑模拟与文件校验，**不是编辑器运行、不是真机测试**。
+
+## 12. 编辑器首跑报错修复（2026-12-03 晚，用户在 Windows 编辑器 3.8.6 实测反馈）
+
+### 12.1 编辑器里看到的报错（用户截图，Console）
+
+- 红错 7 条：`Script "HUDController" attached to "HUD" is missing or invalid`，`SheepController` / `Sheep`、`LevelLoader` / `LevelRoot`、`GameController` / `Game` 同样；`Class "EffectsController" used by component "GameController" is missing or invalid`，`CameraFollow` 同样；`[Scene] Cannot read properties of null (reading 'anchorX')`。
+- 黄警告：`[Scene] Missing class: HUDController / SheepController / LevelLoader / GameController / EffectsController / CameraFollow`；`The type of "CameraFollow.minX" must be CCFloat or CCInteger, not Number`（maxX、fixedY、fixedZ、smooth 同样），`The type of "GameController.maxPull" must be CCFloat or CCInteger, not Number`，`The type of "GameController.useFirstLevel" must be CCBoolean, not Boolean`。
+- 黄警告（可忽略）：`[Assets] Importer exec warning: ... : The importer version is lower than asset`（场景与贴图若干条），编辑器重导入时自动处理，不影响打开。
+- 现象：场景能打开、游戏能跑（60 帧），但 6 个脚本类全丢，HUD 绑定全空，灰盒几何体出不来（LevelLoader 没加载）。
+
+### 12.2 根因（两处，都是手写文件的格式错，与玩法逻辑无关）
+
+1. **场景 JSON 里脚本组件的 `__type__` 写成了类名**：`level1-first-stubborn.scene` 与 `main.scene` 里 6 个脚本组件的 `__type__` 是 `"GameController"`、`"HUDController"` 等类名字符串。Cocos Creator 3.x 场景格式要求脚本组件的 `__type__` 必须是脚本资源的 UUID（即各 `.ts.meta` 里的 `uuid`），编辑器按类名找不到注册类，就报 Missing class。**这就是 7 条红错的直接原因。**`anchorX` 报错是连带后果：HUD 脚本丢了，绑定全是 null，读 UI 属性时读到空。
+2. **`@property` 类型写错**：`CameraFollow.ts` 的 5 个数字属性用了 `{ type: Number }`，`GameController.ts` 的 `maxPull` 用了 `{ type: Number }`、`useFirstLevel` 用了 `{ type: Boolean }`。3.x 要求数字用 `CCFloat`（或 `CCInteger`），布尔直接用无类型 `@property`（按默认值推断），否则编辑器警告并可能丢值。
+
+### 12.3 改动
+
+- `assets/scenes/level1-first-stubborn.scene`、`assets/scenes/main.scene`：6 个脚本组件的 `__type__` 改成对应 `.ts.meta` 的 UUID（GameController `90c29f6e…`、HUDController `bfff91de…`、SheepController `233a81dd…`、LevelLoader `c92b775e…`、EffectsController `3a0c262b…`、CameraFollow `a665d258…`）；其余字段一字不动。
+- `assets/scripts/components/CameraFollow.ts`：5 处 `{ type: Number }` 改成 `{ type: CCFloat }`，import 补 `CCFloat`。
+- `assets/scripts/components/GameController.ts`：`maxPull` 改成 `{ type: CCFloat }`；`useFirstLevel` 去掉 `type: Boolean`，只留 tooltip；import 补 `CCFloat`。
+- `tools/typecheck/cc.d.ts`：补 `CCFloat` / `CCInteger` / `CCBoolean` 声明（仅供本机 tsc，真实引擎自带）。
+- `tools/verify/greybox-check.mjs`：审计脚本同步改成按脚本 UUID 反查类名（`SCRIPT_UUID_TO_CLASS`，读各 `.ts.meta` 的 uuid），否则它按旧类名找不到组件会误报 20 项失败。
+
+### 12.4 复测
+
+`tsc --noEmit` 通过；`npm test` 99/99；第一关扫测 46/46；灰盒审计 73/73（修审计脚本后恢复全过，获胜窗口未变）。以上仍是本机 Node 模拟与文件校验，**不是编辑器运行**——编辑器里 6 个脚本类是否认出来、红错是否清零，等用户在 Windows 上重开验证。
+
+### 12.5 用户在 Windows 上的操作
+
+1. **把电脑上旧的工程文件夹整个删掉**，解压新发的包重新导入（不要只覆盖几个文件——编辑器上次打开时可能已经把丢类的场景重存过，旧文件夹里的场景文件不可信）。
+2. 打开 `level1-first-stubborn.scene`，看 Console：`Missing class` 与 `Script ... is missing or invalid` 的红错应当清零；`CCFloat / CCBoolean` 的黄警告应当消失；只剩 `Importer version is lower than asset` 这类重导入警告可以不管。
+3. 再按 §10.5 拍两张运行截图（静态 + 冲刺中），确认浮岛、羊球体、木箱、弹簧、土坡旗与 HUD 都显示出来。

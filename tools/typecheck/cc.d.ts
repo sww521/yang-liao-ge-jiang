@@ -114,4 +114,8 @@ declare module 'cc' {
         ccclass(name: string): (ctor: any) => any;
         property(options?: Record<string, unknown>): (target: any, key: string) => void;
     };
+    // 属性类型标记（真实引擎导出；仅用于 @property({ type: CCFloat }) 这类声明）
+    export class CCFloat {}
+    export class CCInteger {}
+    export class CCBoolean {}
 }

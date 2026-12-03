@@ -7,7 +7,7 @@
 // 触摸方向走 screen-mapping.ts 的相机反投影（2.5D 方案 §2.5），
 // 不再把屏幕像素向量直接当逻辑方向用。
 
-import { _decorator, Component, Node, input, Input, EventTouch, Vec2, Vec3, view } from 'cc';
+import { _decorator, CCFloat, Component, Node, input, Input, EventTouch, Vec2, Vec3, view } from 'cc';
 import { getLevel, validateLevels } from '../core/levels';
 import { FIRST_LEVEL } from '../core/first-level';
 import { chargeFeedback, computeReleaseInput } from '../core/game-state';
@@ -40,10 +40,10 @@ export class GameController extends Component {
     @property({ type: CameraFollow, tooltip: '相机跟随（不填就用羊位置估算相机 X）' })
     public cameraFollow: CameraFollow | null = null;
 
-    @property({ type: Number, tooltip: '最大拖动距离（逻辑单位），对应蓄力 1.0' })
+    @property({ type: CCFloat, tooltip: '最大拖动距离（逻辑单位），对应蓄力 1.0' })
     public maxPull = 260;
 
-    @property({ type: Boolean, tooltip: '第一关专用场景：勾上后加载 FIRST_LEVEL（任务书 V1.0），不加载 levels.ts 的 L1' })
+    @property({ tooltip: '第一关专用场景：勾上后加载 FIRST_LEVEL（任务书 V1.0），不加载 levels.ts 的 L1' })
     public useFirstLevel = false;
 
     private phase: GamePhase = 'observe';

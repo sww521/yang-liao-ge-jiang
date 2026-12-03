@@ -4,7 +4,7 @@
 // 目标 X 夹在 197–763 之间（197 = 可见宽度 395 的一半），Y/Z 不动；
 // 用指数平滑插值，不直接赋值，不会抖。
 
-import { _decorator, Component, Node, Vec3 } from 'cc';
+import { _decorator, CCFloat, Component, Node, Vec3 } from 'cc';
 
 const { ccclass, property } = _decorator;
 
@@ -18,23 +18,23 @@ export class CameraFollow extends Component {
     public target: Node | null = null;
 
     /** 相机 X 下限（可见宽度 395 的一半） */
-    @property({ type: Number, tooltip: '相机 X 下限' })
+    @property({ type: CCFloat, tooltip: '相机 X 下限' })
     public minX = CAMERA_X_MIN;
 
     /** 相机 X 上限（960 - 197） */
-    @property({ type: Number, tooltip: '相机 X 上限' })
+    @property({ type: CCFloat, tooltip: '相机 X 上限' })
     public maxX = CAMERA_X_MAX;
 
     /** 相机 Y 固定（与场景 MainCamera 一致） */
-    @property({ type: Number, tooltip: '相机 Y（固定）' })
+    @property({ type: CCFloat, tooltip: '相机 Y（固定）' })
     public fixedY = 560;
 
     /** 相机 Z 固定（与场景 MainCamera 一致） */
-    @property({ type: Number, tooltip: '相机 Z（固定）' })
+    @property({ type: CCFloat, tooltip: '相机 Z（固定）' })
     public fixedZ = 560;
 
     /** 平滑速度（越大跟得越紧；4 约 0.25 秒贴近目标） */
-    @property({ type: Number, tooltip: '平滑速度' })
+    @property({ type: CCFloat, tooltip: '平滑速度' })
     public smooth = 4;
 
     /** 当前相机 X（触摸换算用：反投影要按相机实际位置算，不是按目标位置） */

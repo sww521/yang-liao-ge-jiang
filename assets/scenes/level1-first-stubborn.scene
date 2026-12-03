@@ -276,7 +276,7 @@
     }
   },
   {
-    "__type__": "GameController",
+    "__type__": "90c29f6e4b9f4b6db75b95954a85f1a2",
     "_enabled": true,
     "_enabledInHierarchy": true,
     "_name": "",
@@ -303,7 +303,7 @@
     }
   },
   {
-    "__type__": "HUDController",
+    "__type__": "bfff91de91af4e7e8124bd01e5521af2",
     "_enabled": true,
     "_enabledInHierarchy": true,
     "_name": "",
@@ -337,7 +337,7 @@
     }
   },
   {
-    "__type__": "SheepController",
+    "__type__": "233a81ddb81d4064b8cde8f30e9c9efe",
     "_enabled": true,
     "_enabledInHierarchy": true,
     "_name": "",
@@ -347,7 +347,7 @@
     }
   },
   {
-    "__type__": "LevelLoader",
+    "__type__": "c92b775e93c844888446607745610e05",
     "_enabled": true,
     "_enabledInHierarchy": true,
     "_name": "",
@@ -497,7 +497,7 @@
     }
   },
   {
-    "__type__": "EffectsController",
+    "__type__": "3a0c262b9b074e33855e727cc3e8c987",
     "_enabled": true,
     "_enabledInHierarchy": true,
     "_name": "",
@@ -827,7 +827,7 @@
     }
   },
   {
-    "__type__": "CameraFollow",
+    "__type__": "a665d258cdeb4e08aa14dd6a3f323f21",
     "_enabled": true,
     "_enabledInHierarchy": true,
     "_name": "",
