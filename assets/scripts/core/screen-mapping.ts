@@ -11,14 +11,17 @@
 //  在羊附近（屏幕中央附近）局部比例约为：X 方向 0.55 逻辑单位/像素，
 //  Y 方向 0.74 逻辑单位/像素——所以屏幕上 45° 的斜拖，到逻辑里约 51°，
 //  不是 45°。水平拖在任何位置都是纯 X 方向；竖直拖只有在屏幕正中那一列
-//  才是纯 Y 方向，偏离正中时透视会带一点 X 分量（边缘处约 4.5°），
+//  才是纯 Y 方向，偏离正中时透视会带一点 X 分量（实测：x=100 处竖直拖
+//  偏 7.2°，越靠边缘越大；第三轮更正了旧注释里的“边缘约 4.5°”），
 //  这是透视单应的真实几何，不是误差，扫测里有断言。
 //
-// 坐标约定（第二轮审查任务三，按 Cocos Creator 官方 API 文档核对）：
-//  - 屏幕坐标用 Cocos EventTouch.getLocation() 的坐标系：官方 API 文档写明
-//    getLocation() 返回“OpenGL 坐标”，即设计分辨率点坐标，原点在左下角；
-//    getLocationInView() 返回的才是屏幕像素坐标；getUILocation() 是 UI 空间坐标。
-//    所以 GameController 拿 getLocation() 是对的，不要换成 getLocationInView()。
+// 坐标约定（第二轮审查任务三，按 Cocos Creator 官方 API 文档核对；
+//  第三轮又查了一遍官方文档 docs.cocos.com：Touch.getLocation() 返回
+//  “OpenGL 坐标”，getLocationInView() 返回的才是屏幕像素坐标。
+//  所以 GameController 拿 getLocation() 是对的，不要换成 getLocationInView()。
+//  但官方文档没有写明 getLocation() 的原点是可见区域左下还是设计分辨率左下：
+//  fitHeight/fitWidth 下可见原点 view.getVisibleOrigin() 可能不为 (0,0)，
+//  这一点仍须真机核对（DELIVERY-LEVEL1.md §10 真机清单），不要把理论当实测。
 //  - 但“设计分辨率 720×1280”不等于“可见区域 720×1280”：本场景 Canvas 的
 //    fitHeight 和 fitWidth 都打勾，不同长宽比的手机上可见区域会小于设计分辨率
 //    （例如 1080×2400 的高屏手机，可见宽度可能只有约 576 点，屏幕中心 x 也不是 360）。

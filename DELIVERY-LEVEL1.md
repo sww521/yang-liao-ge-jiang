@@ -14,9 +14,9 @@
 
 | 项目 | 位置 / 说明 |
 |---|---|
-| 第一关场景（独立） | `assets/scenes/level1-first-stubborn.scene`（27 个对象；MainCamera 上挂 `CameraFollow`，跟随羊节点） |
+| 第一关场景（独立） | `assets/scenes/level1-first-stubborn.scene`（49 个对象；MainCamera 上挂 `CameraFollow`，跟随羊节点；HUD 已补齐基础组件，见 §11.6） |
 | 第一关数据 | `assets/scripts/core/first-level.ts`（FIRST_LEVEL：草原浮岛、蓬松羊、木箱×1、弹簧×1、终点旗在小土坡上） |
-| 第一关扫测 | `tools/verify/sweep-level1.mjs`（**43/43 通过**：24 项原有 + 19 项第二轮新增——固定步进 9 项、松手重算 5 项、可见尺寸 5 项；另有 `tools/verify/greybox-check.mjs` 灰盒审计 37/37，2026-12-03 第二轮新增） |
+| 第一关扫测 | `tools/verify/sweep-level1.mjs`（**46/46 通过**：24 项原有 + 19 项第二轮新增 + 3 项第三轮新增偏离正中竖直拖；另有 `tools/verify/greybox-check.mjs` 灰盒审计 73/73，2026-12-03 第三轮新增 HUD 审计 36 项） |
 | 主场景（旧，10 关用） | `assets/scenes/main.scene`（不动，第一关不用它） |
 | 10 关数据（保留，未删） | `assets/scripts/core/levels.ts`（L1–L10 原样保留） |
 
@@ -33,7 +33,7 @@
 | `assets/models/` | **不存在**——真实 3D 模型还没做，模型到位后放 `assets/models/fluffy-sheep/` |
 | `assets/docs/` | `character-design.md`（三只羊定稿）、`fluffy-sheep-3d-model-spec.md`（蓬松羊建模规格）、`windows-setup.md`（Windows 操作指南） |
 | `build-templates/wechatgame/` | 微信小游戏构建模板（`game.json` 竖屏 + `project.config.json`，AppID 是占位符 `wx0000000000000000`，**不能用于正式构建**，须换成你自己的真实 AppID） |
-| `tools/verify/` | `sweep.mjs`（10 关扫测，99/99：69 原有 + 30 新增混合帧率等价）、`sweep-level1.mjs`（第一关扫测，43/43）、`greybox-check.mjs`（第一关灰盒审计，37/37，2026-12-03 第二轮新增） |
+| `tools/verify/` | `sweep.mjs`（10 关扫测，99/99：69 原有 + 30 新增混合帧率等价）、`sweep-level1.mjs`（第一关扫测，46/46）、`greybox-check.mjs`（第一关灰盒审计，73/73，2026-12-03 第三轮新增 HUD 审计） |
 
 ## 4. 蓬松羊 3D 建模规格
 
@@ -66,7 +66,7 @@
 | 相机 / 灯光 | **已补齐（本轮）**：`main.scene` 也补了 MainCamera + MainLight，与第一关场景同一规格（480/560/560、俯角约 42°、FOV 50；平行光亮度 1.1）。都是手写的，编辑器第一次打开必须重存一次才算数。**2026-12-03 落地**：新建 `CameraFollow.ts`（相机 X 跟着羊走，夹在 197–763，Y/Z 固定 560，平滑插值），已挂到第一关场景 MainCamera 节点上（场景对象 26→27 个，0 悬空引用），`GameController.cameraFollow` 已指向它 |
 | 3D 物理组件 | **一个都没有**（本轮重查确认）：全工程搜不到 `RigidBody3D` / `Collider3D` / `PhysicsSystem`。**决策已定：保留自定义模拟，不改 3D 刚体**（理由见 `2.5d-plan.md` §3：规则不是真实物理、确定性扫测、运动本就在一个平面上、迁移成本大于收益）。**2026-12-03 落地已做**：`simulateSprint()` 和 `GameController.update()` 两份重复实现已合并成一个 `SprintStepper`（`assets/scripts/core/sprint-stepper.ts`），合并后扫测 69/69、第一关 24/24，获胜窗口一档不差 |
 | 羊的 2D 立绘 | 第一关场景已去掉：`Sheep` 节点上没有 Sprite 组件，取而代之的是空子节点 `ModelSlot_FluffySheep_3D_PENDING`。但 `SheepController` 的 `sprite` / 三张立绘属性还在代码里（默认空），正式版要换成模型引用。**本轮没在 JSON 里绑立绘**：图片 `.meta` 里没有 `subMetas`，SpriteFrame 真实 UUID 拿不到，编一个就是悬空引用，等编辑器导入图片后按 `2.5d-plan.md` §5.3 绑定。**2026-12-03 落地**：`SheepController.onLoad()` 在没有立绘时给羊挂一个奶白球体子节点 `Sheep3DBody`（半径 = 羊逻辑半径，球底贴地面），正式模型到了整段删掉；蓄力抖动累加漂移 bug 已修（改成基准位置 + 偏移） |
-| HUD 绑定 | **部分修复（本轮）**：第一关场景 HUD 节点下新建 8 个空占位节点（LevelLabel / TeachingLabel / ChargeBar / ChargeLabel / WoolLabel / ResultLabel / RetryButton / PauseButton），尚无任何组件；`HUDController` 8 个属性仍全空。加 Label / ProgressBar / Button 组件和绑定必须在编辑器里做（步骤见 `2.5d-plan.md` §5.3）。`main.scene` 的 GameController.hud 本轮由 `null` 改为指向 HUDController |
+| HUD 绑定 | **第三轮已补齐（场景里，代码级验证通过）**：HUD 节点已移到 Canvas 下面（之前挂在场景根节点下，UI 不渲染）；8 个节点都有 `cc.UITransform`，5 个 Label / 1 个 `cc.ProgressBar` / 2 个 `cc.Button`（过渡 NONE、可交互）俱全，按钮各有文字子节点；`HUDController` 8 个属性全绑上，`GameController.hud` 指 HUDController 组件。灰盒审计 HUD 部分 36/36。**未经编辑器验证**：HUD 显示是否正常、重试按钮是否点得动、ChargeBar 填充条无贴图（`barSprite` 为空，编辑器里指一张贴图即可）。详见 §11.6。 |
 | 特效 | `EffectsController` 是文字节点占位（💨/⭐/🪵），正式 3D 粒子还没做 |
 | 关卡元素生成 | **2026-12-03 落地已改成 3D 几何体**：`LevelLoader` 在运行时按数据生成几何体（每段地形一块浮岛盒子、终点旗高于地面时加土坡、木箱 68³ 立方体、弹簧底座+弹簧圈圆柱、旗杆圆柱+旗面方块、石柱/压力板/盐块/剪毛站/陷阱/传送门也都备好了），不再是文字标签占位。⚠️ 生成用的 `primitive` / `Mesh.assignPrimitive` / `builtin-standard` API 名字未经编辑器实测，只集中在 `primitive-factory.ts` 一个文件里，第一次打开报错只改它 |
 | 触摸方向换算 | **2026-12-03 落地已修**：原来直接拿屏幕像素拖动向量当逻辑方向（单位混用 bug，满蓄力只拖 260 像素）；现在走相机反投影换算（`screen-mapping.ts`），蓄力长度按逻辑单位算。注意：2.5D 方案初版的“X 1.33、Y 0.5”是错的，实测羊附近 X 约 0.55、Y 约 0.74 逻辑单位/像素，45° 斜拖到逻辑里约 51.2°；满蓄力约需拖 283–474 屏幕像素（看角度），真机上要重新验手感。**2026-12-03 第二轮又改了两处**：① `GameController.onTouchEnd` 不再用最后一次 TOUCH_MOVE 的 power，改按松手最终坐标重算拖动长度和蓄力（`game-state.ts` 的 `computeReleaseInput`，快甩/松手位置变化时才对）；② 换算不再写死 720×1280，改用 `view.getVisibleSize()` 的真实可见尺寸（`screen-mapping.ts` 参数化，默认 720×1280 兼容旧测试）；`getLocation()` 返回的是 OpenGL 坐标（设计分辨率点坐标，原点左下），不是屏幕像素，已按 Cocos 官方 API 文档核对。真机核对清单见 §10，设备验证仍未做 |
@@ -80,7 +80,7 @@
 - [x] ~~3D 草原浮岛、木箱、弹簧、终点旗、背景装饰模型/预制件（替换 LevelLoader 的文字占位；共 6 项，规格见 `2.5d-plan.md` §4）~~——**2026-12-03 落地已做简易几何体骨架**：浮岛/木箱/弹簧/终点旗都用 3D 几何体生成（`primitive-factory.ts`）；**正式美术模型仍缺**（6 项清单规格见 `2.5d-plan.md` §4，羊的正式模型见 §4）
 - [x] ~~固定 60Hz 物理步进~~——**2026-12-03 第二轮已做**：新建 `core/fixed-timestep.ts`（`FixedStepRunner`，累积器 + 单帧最多 5 步 + dt 钳制 0.1 秒），`GameController.update` 改走它，`simulateSprint` 改用同一常量 `FIXED_DT`；改后 10 关 30 组获胜窗口与改前基线一档不差（见 §10）
 - [x] ~~松手蓄力按最终坐标重算~~——**2026-12-03 第二轮已做**：`game-state.ts` 新增 `computeReleaseInput`，`GameController.onTouchEnd` 用它重算；快甩、慢拖、松手位置变化、触摸取消四种情况已覆盖（扫测 5 项 + 取消走 `onTouchCancel` 不发射，真机核对见 §10）
-- [ ] 在 Cocos Creator 3.8 编辑器里打开工程、重存场景、绑定 HUD 子节点和模型槽位
+- [ ] 在 Cocos Creator 3.8 编辑器里打开工程、重存场景、验证 HUD 显示与重试按钮、绑定羊的模型槽位（HUD 组件与绑定第三轮已在场景里补齐，见 §11.6；只剩 ChargeBar 填充条贴图须在编辑器里指一张图）
 - [ ] 编辑器里跑通第一关（拖拽、冲刺、撞箱、弹簧、胜负、重试）
 - [ ] 构建微信小游戏并在微信开发者工具里编译通过
 - [ ] 真机测试（安卓 + iPhone）：手感、分辨率、帧率、内存、包体
@@ -90,9 +90,9 @@
 ## 8. 已验证（本机实测）
 
 - `tsc -p tsconfig.json --noEmit` 通过（TypeScript 5.6.3，严格模式）。
-- `node tools/verify/sweep-level1.mjs`：**43/43 通过**——第一关结构（只有木箱+弹簧）、蓬松羊获胜窗口 0.3–1.0（中拉 0.4–0.6 能赢）、拉太轻 0.05 必输、获胜冲刺里撞碎过木箱且触发过弹簧、去掉弹簧后全档都输（弹簧是必需的）；**2026-12-03 落地新增 12 项触摸方向换算测试**：屏幕中心 → 逻辑 (480, 57.6)、水平拖 → 精确 (±1, 0)、正中竖直拖 → 精确 (0, 1)、45° 斜拖 → 逻辑约 -128.8°（冲刺方向约 51.2°，不是 45°）、100 像素 45° 拖动逻辑长度约 93.3、相机 X=197 与 763 时方向相同、零拖动返回 null、羊附近局部比例 X 0.55 / Y 0.74 逻辑单位/像素；**2026-12-03 第二轮新增 19 项**：固定步进 9 项（1/60 喂帧与模拟完全一致、30/60/120/90Hz 混合帧率窗口一致、120Hz/30Hz 窗口一致、dt=0 与 dt 为负不跑步、单帧 0.2 秒与 1.0 秒只补 5 步且清余量、大卡顿后继续跑仍能赢）、松手重算 5 项（快甩按 END 坐标算出蓄力、MOVE 与 END 落点不同时用 END、MOVE 蓄力输而 END 蓄力赢、慢拖快拖同一落点蓄力相同、拉太轻小于发射门槛 24）、可见尺寸 5 项（默认与显式 720×1280 一致、高屏手机中心仍对 (480, 57.6)、左边缘更靠右、45° 角与宽度无关、横向拖动长度与宽度无关）。
+- `node tools/verify/sweep-level1.mjs`：**46/46 通过**——第一关结构（只有木箱+弹簧）、蓬松羊获胜窗口 0.3–1.0（中拉 0.4–0.6 能赢）、拉太轻 0.05 必输、获胜冲刺里撞碎过木箱且触发过弹簧、去掉弹簧后全档都输（弹簧是必需的）；**2026-12-03 落地新增 12 项触摸方向换算测试**：屏幕中心 → 逻辑 (480, 57.6)、水平拖 → 精确 (±1, 0)、正中竖直拖 → 精确 (0, 1)、45° 斜拖 → 逻辑约 -128.8°（冲刺方向约 51.2°，不是 45°）、100 像素 45° 拖动逻辑长度约 93.3、相机 X=197 与 763 时方向相同、零拖动返回 null、羊附近局部比例 X 0.55 / Y 0.74 逻辑单位/像素；**2026-12-03 第二轮新增 19 项**：固定步进 9 项（1/60 喂帧与模拟完全一致、30/60/120/90Hz 混合帧率窗口一致、120Hz/30Hz 窗口一致、dt=0 与 dt 为负不跑步、单帧 0.2 秒与 1.0 秒只补 5 步且清余量、大卡顿后继续跑仍能赢）、松手重算 5 项（快甩按 END 坐标算出蓄力、MOVE 与 END 落点不同时用 END、MOVE 蓄力输而 END 蓄力赢、慢拖快拖同一落点蓄力相同、拉太轻小于发射门槛 24）、可见尺寸 5 项（默认与显式 720×1280 一致、高屏手机中心仍对 (480, 57.6)、左边缘更靠右、45° 角与宽度无关、横向拖动长度与宽度无关）；**2026-12-03 第三轮新增 3 项**：偏离正中竖直拖 x=100 处约 82.8°（带 7.2° X 分量）、右侧对称位置约 97.2°、左边缘起拖水平拖动仍是纯 X。详见 §11.5。
 - `node tools/verify/sweep.mjs`（10 关）：**99/99 通过**（69 原有全部通过 + 30 新增：每关每只羊混合帧率 30/60/120Hz 获胜窗口与模拟一致）。
-- `node tools/verify/greybox-check.mjs`（第一关灰盒审计，2026-12-03 第二轮新增）：**37/37 通过**——场景 27 个对象 0 悬空引用、Canvas 720×1280 fitHeight/fitWidth、相机 (480, 560, 560) FOV 50、GameController/CameraFollow/LevelLoader 绑定全在、浮岛 960×120×240 顶面 y=60、土坡 200×140×240 顶面 y=200、木箱 68³ 底面贴地、弹簧底座顶面 y=60、旗杆 200–320、羊球半径 34 底面贴地、比例与镜头（羊直径=箱边长、旗杆 1.76 倍羊高、地面可见半宽约 197.5）。
+- `node tools/verify/greybox-check.mjs`（第一关灰盒审计，2026-12-03 第二轮新增，第三轮扩到 73 项）：**73/73 通过**——场景 49 个对象 0 悬空引用、Canvas 720×1280 fitHeight/fitWidth、相机 (480, 560, 560) FOV 50、GameController/CameraFollow/LevelLoader 绑定全在、浮岛 960×120×240 顶面 y=60、土坡 200×140×240 顶面 y=200、木箱 68³ 底面贴地、弹簧底座顶面 y=60、旗杆 200–320、羊球半径 34 底面贴地、比例与镜头（羊直径=箱边长、旗杆 1.76 倍羊高、地面可见半宽约 197.5）；**第三轮新增 HUD 审计 36 项**：HUD 挂在 Canvas 下面（之前是场景根节点的直接子节点，UI 不渲染）、8 个节点都有 UITransform、5 个 Label + 1 个 ProgressBar + 2 个 Button（过渡 NONE、可交互）俱全、按钮各有文字子节点、HUDController 8 个属性绑定全对（Label/ProgressBar 指组件对象、按钮指节点）、GameController.hud 指 HUDController 组件、全部 HUD 节点位置在 Canvas 范围内。详见 §11.6。
 - 备份验证：189 个文件、26,071,930 字节，`diff -r` 为空。
 - 调参记录：弹簧 500/80° 时去掉弹簧也能赢（弹簧是摆设），改成旗子抬高到 y=200 + 弹簧 700/80° 后弹簧成为必需品；弹簧 780 时飞过头。
 - **未验证**：编辑器打开、微信构建、模拟器、真机。以上“已验证”只是 Node 逻辑模拟和文件校验，不是实际运行测试。
@@ -104,7 +104,7 @@
 1. 装 Cocos Creator **3.8.6**，打开工程文件夹 `yang-liao-ge-jiang/`，等编辑器重存场景。
 2. 双击 `assets/scenes/level1-first-stubborn.scene`（不要点 `main.scene`），看控制台有无红字：
    - 若 `primitive-factory.ts` / `CameraFollow.ts` 报错（API 名字未经实测），只改 `primitive-factory.ts` 一个文件，见 `2.5d-plan.md` §9。
-3. 按 `2.5d-plan.md` §5.3 补 HUD 绑定（8 个占位节点加 Label / ProgressBar / Button 组件）和羊的模型槽位。
+3. HUD 基础组件与绑定第三轮已在场景里补齐（见 §11.6），编辑器里只需验证显示与点击、给 ChargeBar 的 `barSprite` 指一张贴图；羊的模型槽位仍按 `2.5d-plan.md` §5.3 处理。
 4. 点运行看第一关：浮岛、羊球体、木箱立方体、弹簧、终点旗都看得到；相机跟着羊走；拖动蓄力、松手冲刺、撞箱、弹簧、胜负、重试都正常。
 5. 真机上手感重点验：满蓄力现在要拖 283–474 屏幕像素（看角度），比原来长，觉得太长再调 `maxPull`。
 
@@ -184,17 +184,97 @@
 
 ### 10.6 尚未完成的问题
 
-1. **首要未验证**：编辑器打开/重存、HUD 绑定补完、编辑器里运行第一关、微信构建、模拟器、真机手感/帧率/包体、音效、正式 3D 模型、第一关实际运行截图（见 §10.5）。
+1. **首要未验证**：编辑器打开/重存、编辑器里运行第一关、微信构建、模拟器、真机手感/帧率/包体、音效、正式 3D 模型、第一关实际运行截图（见 §10.5）。（HUD 基础组件与绑定第三轮已在场景里补齐，见 §11.6；只剩编辑器里验证显示与点击、ChargeBar 填充条贴图。）
 2. **灰盒审计发现的设计问题（代码没错，玩法待定）**：出生点相机 X=197 时画面可见 x ∈ [0, 394]，木箱左缘 416 超出右缘约 22 逻辑单位，弹簧 (600) 与终点旗 (830) 也在画面外——**玩家第一拉是盲拉，看不见要撞的箱子和要踩的弹簧**。可选方案：(a) 接受现状——重试一键，第一拉试出来就算教学；(b) 开局相机先往右探一下再回出生点；(c) 改跟随下限/视野。**没擅自改，等用户定。**
 3. **`view` 与 `primitive` API 未经编辑器实测**：`cc.d.ts` 里补的 `view.getVisibleSize` 等三个方法、`primitive-factory.ts` 里的 `primitive.*` / `Mesh.assignPrimitive` / `builtin-standard`，都是按 Cocos Creator 3.8 公开 API 写的；编辑器第一次打开如果报某个 API 不存在，以编辑器报错为准，只改对应文件。
 4. **触摸取消没有 Node 测试**：`onTouchCancel` 是组件层行为（不发射、不计数、回待机），Node 里测不到，已列进 §10.4 第 3 条真机核对。
-5. **HUD 仍是空占位**：8 个节点无组件、`HUDController` 8 个属性全空，须在编辑器里补（见 `2.5d-plan.md` §5.3）。
+5. **HUD 仍是空占位**：8 个节点无组件、`HUDController` 8 个属性全空，须在编辑器里补（见 `2.5d-plan.md` §5.3）。——**第三轮已改：场景里补齐了基础 HUD 组件与绑定（见 §11.6），本条作废；只剩 ChargeBar 可见填充条须在编辑器里指一张贴图。**
 6. **正式 3D 模型仍缺**：工程里没有任何 `.fbx` / `.glb`；第一关现在是几何体原型（球体羊、立方体箱、圆柱弹簧、盒子岛、旗杆+旗面），不是正式模型。
 
 ### 10.7 Windows 下一步操作说明
 
-1. 按 §9 的 5 步装 3.8.6、打开工程、补 HUD、运行第一关。
+1. 按 §9 的 5 步装 3.8.6、打开工程、验证 HUD 显示与重试按钮（HUD 组件与绑定第三轮已在场景里，见 §11.6）、运行第一关。
 2. 先做 §10.5 的两张截图发回来（这是本轮最堵的一步，没有它灰盒审计只是代码级结论）。
 3. 再做 §10.4 的真机核对清单，重点是第 1 条（两台不同比例手机的四角坐标）和第 4 条（60Hz vs 120Hz 同一蓄力距离一致）。
 4. 对 §10.6 第 2 条（出生点看不见木箱）定一个方案：接受、开局探镜、还是改视野。
 5. 以上都确认后，再走微信构建（§5 第 4–5 步）。
+
+## 11. 第三轮审查与修复（2026-12-03 晚，本机 Node 校验，未上编辑器）
+
+目标：完成第一关可运行技术原型。本轮先逐项核验了第二轮的交付物再动手——固定步进与松手重算两项第二轮已经做对了，本轮没有重写，只补了一个第二轮漏掉的真缺口（触摸取消不复位表现层，见 §11.2）。
+
+### 11.1 第二轮交付核验（逐项对本轮任务书，带文件证据）
+
+1. **固定时间步长——已满足，不改代码**：`GameController.update(dt)`（`assets/scripts/components/GameController.ts`）只调 `this.runner.frame(dt)`，不直接把 dt 传给 `SprintStepper`；`FixedStepRunner`（`assets/scripts/core/fixed-timestep.ts`）累积器按 `FIXED_DT = 1/60` 步进，单帧最多 5 步，dt 钳制 0.1 秒；`simulateSprint`（`game-state.ts:107-111`）循环调 `stepper.step(FIXED_DT)`，与真实游戏同一常量、同一个 `SprintStepper`。全工程 grep：`stepper.step(` 只出现在 `fixed-timestep.ts` 和 `game-state.ts` 两处，都是固定步长。
+2. **松手蓄力——已满足，不改代码**：`onTouchEnd` 按最终触摸坐标调 `computeReleaseInput`（`game-state.ts:58-65`）重算 `launch.pullLength`，再调 `chargeFeedback(pullLength)` 重算蓄力；`this.power = release.feedback.power`，羊 `applyCharge(release.feedback)`、HUD `showCharge(release.feedback)` 先刷表现再发射；`SprintStepper` 用 `release.feedback.power` 启动；全程没用最后一次 TOUCH_MOVE 的旧 power。拉太轻（`pullLength < 24` 或 `power < 0.05`）不发射并把表现层和 HUD 清零。
+3. **触摸换算——已满足，补 3 项测试 + 1 处注释更正**：`screen-mapping.ts` 经本轮复核，`getLocation()` = OpenGL 坐标（官方文档 docs.cocos.com 的 Touch 类原话）、`getLocationInView()` 才是屏幕像素坐标，用 `getLocation()` 是对的；但官方文档没写明原点是可见区域左下还是设计分辨率左下，`view.getVisibleOrigin()` 的偏移仍是未验证点（见 §11.5）。更正：旧注释“竖直拖边缘约 4.5°”是错的，实测 x=100 处偏 7.2°。
+4. **第一关场景——几何体已满足，HUD 是真缺口，本轮补上**：浮岛/土坡/木箱/弹簧/旗/羊的尺寸位置与第二轮审计一致（灰盒审计全过）；HUD 8 个节点之前是空占位且挂在场景根节点下（UI 不在 Canvas 下不渲染），本轮全部补齐（见 §11.6）。
+5. **文档——本轮统一**：README / DELIVERY-LEVEL1.md / PUBLIC-README-NOTE.md 的计数、AppID 占位说明、正式模型状态、Node 测试≠编辑器运行的表述已统一（见 §11.7）。
+
+### 11.2 改了哪些文件
+
+- `assets/scripts/components/GameController.ts`：**唯一一处逻辑修复**——`onTouchCancel` 原来只清 `this.power`，羊还歪着、蓄力条还满着；现在取消时也调 `applyCharge(chargeFeedback(0))` 和 `hud.showCharge(chargeFeedback(0))` 把表现层和 HUD 清零。固定步进与松手重算核验通过，不动。
+- `assets/scripts/core/screen-mapping.ts`：注释更正（竖直拖边缘偏差 4.5°→实测 x=100 处 7.2°）+ 补充官方文档核对结论与可见原点未验证的说明。换算数学不动。
+- `assets/scenes/level1-first-stubborn.scene`（27→49 个对象，0 悬空引用）：HUD 节点从场景根节点移到 Canvas 下面；8 个节点加 `cc.UITransform`；5 个 Label（关卡名/教学/蓄力档位/羊毛/结果）、`cc.ProgressBar`（蓄力条）、2 个 `cc.Button`（过渡 NONE、可交互）俱全；两个按钮各加文字子节点（“重试”/“暂停”）；`HUDController` 8 个属性全绑上（Label/ProgressBar 指组件对象，按钮指节点）；`GameController.hud` 由指向 HUD 节点改成指向 HUDController 组件（组件类型属性应指组件对象）；`cc.Canvas` 补 `node` 回指。场景备份在 `/tmp/level1-first-stubborn.scene.bak-round2`。
+- `tools/verify/greybox-check.mjs`：场景对象数 27→49，新增 HUD 审计 36 项（见 §8）。
+- `tools/verify/sweep-level1.mjs`：新增 3 项触摸换算测试（见 §11.5）。
+- `README.md`、`DELIVERY-LEVEL1.md`（本节）、`assets/docs/2.5d-plan.md`（新增 §11）、公开版 `PUBLIC-README-NOTE.md`：计数与状态统一。
+
+### 11.3 固定时间步长测试结果
+
+本轮没有改步进代码，复跑第二轮的测试验证回归：`tsc --noEmit` 通过；`npm test` **99/99**；第一关扫测 **46/46**（含 9 项固定步进测试：1/60 喂帧与模拟胜负+时间完全一致、30/60/120/90Hz 混合帧率获胜窗口与模拟一致、纯 120Hz 与纯 30Hz 窗口一致、dt=0 与 dt 为负不跑步、单帧 0.2 秒与 1.0 秒只补 5 步且清余量、大卡顿后 0.5 蓄力仍能赢）。**改前改后获胜窗口无变化**（本轮没动步进逻辑，10 关 30 组窗口与第二轮基线一致）。
+
+### 11.4 最终蓄力值测试结果
+
+本轮没有改松手重算代码，复跑第二轮的 5 项松手测试，全部通过：快甩（无 MOVE）按 END 坐标算出蓄力、不为 0；MOVE 落点与 END 落点不同时用 END（END 蓄力更大）；MOVE 蓄力会输、END 蓄力能赢（同一组起落点，证明必须用 END）；慢拖与快拖同一组起落点蓄力相同（只看位置不看速度）；拉太轻（20 像素）蓄力长度小于发射门槛 24。新增修复：触摸取消现在复位羊的蓄力表现和 HUD 蓄力条（代码级修复，见 §11.2；组件层行为，Node 里测不到，列进 §11.7 真机清单）。
+
+### 11.5 触摸换算测试结果（模拟验证 vs 设备实测，分开写）
+
+**代码模拟已验证（本机 Node 扫测，46/46 里的 15 项触摸换算测试）：**
+- 屏幕中心 (360,640) → 逻辑 (480, 57.6)；水平拖精确 (±1, 0)；正中竖直拖精确 (0, 1)。
+- 45° 斜拖 → 逻辑方向约 -128.8°，冲刺方向约 51.2°（不是 45°）；100 像素 45° 拖动逻辑长度约 93.3。
+- 相机 X=197 与 X=763 时同一拖动方向相同（平移不变）。
+- 零长度拖动返回 null，不发射；羊附近局部比例 X 0.55 / Y 0.74 逻辑单位/像素。
+- **第三轮新增**：偏离正中竖直拖 x=100 处约 82.8°（带 7.2° X 分量，旧注释 4.5° 是错的）；右侧对称位置 x=620 处约 97.2°（X 分量反向，对称）；左边缘起拖 (20,640)→(120,640) 仍是纯 X (1, 0)，不返回 null。
+- 高屏手机（可见宽 576）：屏幕中心仍对 (480, 57.6)；45° 斜拖逻辑角与 720 宽屏相同（宽度在方向里约掉了）；同高屏幕横向拖动逻辑长度与宽度无关（只看高）。
+
+**设备实测未做（必须在真机上跑，不拿模拟冒充）：**
+- `getLocation()` 的原点是不是可见区域左下（`view.getVisibleOrigin()` 的偏移到底进不进触摸坐标）：官方文档只写了“OpenGL 坐标”，没写明原点。真机核对：两台不同比例手机上点屏幕四角，记录 `getLocation()`、`getVisibleOrigin()`、`getVisibleSize()` 三组数，看屏幕中心是不是对准逻辑 (480, 57.6)。
+- 不同比例手机上的拖动方向与蓄力手感、快甩、触摸取消（来电/切后台打断后蓄力条是否清零）、60Hz vs 120Hz 同一蓄力距离是否一致。清单见 §10.4。
+
+### 11.6 HUD 与重试按钮状态
+
+**代码级已验证（灰盒审计 73/73，含 HUD 审计 36 项）：**
+- HUD 节点挂在 Canvas 下面（之前是场景根节点的直接子节点——UI 不在 Canvas 下不渲染，Label/Button 加上也显示不出来，这是本轮发现并修掉的真问题）。
+- 8 个节点都有 `cc.UITransform`（尺寸与锚点）；5 个 Label（关卡名“第 1 关 · 第一次犟起来”、教学文字、蓄力档位、羊毛形态、结果文字）、蓄力条 `cc.ProgressBar`（进度初始 0）、重试/暂停 `cc.Button`（过渡 NONE，不依赖 Sprite 做颜色过渡；可交互）俱全；两个按钮各有文字子节点（“重试”/“暂停”）。
+- `HUDController` 8 个属性绑定全对（Label/ProgressBar 指组件对象，按钮指节点）；`GameController.hud` 指 HUDController 组件。
+- 重试接线代码级通了：`GameController.onLoad()` 调 `hud.bindRetry(() => this.retry())`；`HUDController.onLoad()` 在重试按钮的 Button 上注册 `Button.EventType.CLICK` → `onRetry`；`retry()` 回出生点、清 power、相机 snap。**但这只是代码级接线，按钮在编辑器里能不能点中、点下去有没有反应，未经编辑器验证（见下）。**
+- 暂停按钮只有外观和 Button 组件，没有接任何行为（工程里没有暂停逻辑，不编一个）。
+
+**仍须编辑器验证（未验证）：**
+- HUD 在编辑器里打开后是否正常显示（Label 字体/颜色、按钮位置是否在 Canvas 范围内——位置已按设计分辨率 720×1280 排布，8 个节点坐标都在 ±360/±640 内）。
+- 重试按钮实际可点击：点一下是否回出生点、蓄力条是否清零。
+- ChargeBar 可见填充条：`barSprite` 为空——没有可用的白底贴图资源，不编 SpriteFrame UUID（编一个就是悬空引用）；进度值能正常流动（`HUDController.showCharge` 设 `progress`），但填充条看不见。编辑器里给 `barSprite` 指一张贴图（任意白底图）即可，一步操作。
+
+### 11.7 尚未完成的问题
+
+1. **首要未验证（与 §10.6 第 1 条相同，仍被堵）**：编辑器打开/重存、编辑器里运行第一关、微信构建、模拟器、真机手感/帧率/包体、音效、正式 3D 模型、第一关实际运行截图（步骤见 §10.5）。**本机无编辑器，产不出真实运行截图，也没有伪造。**
+2. **盲拉问题仍未定**（§10.6 第 2 条）：出生点看不见木箱（左缘 416 超出右缘 394 约 22 单位），弹簧与旗也在画面外。等用户定方案。
+3. **`view` 与 `primitive` API 未经编辑器实测**（§10.6 第 3 条相同）：`cc.d.ts` 里的 `view` 声明、`primitive-factory.ts` 里的 `primitive.*` / `Mesh.assignPrimitive` / `builtin-standard`，以及本轮新增的 `cc.UITransform` / `cc.Label` / `cc.ProgressBar` / `cc.Button` 场景 JSON 写法，都是按 Cocos Creator 3.8 公开 API 与场景格式写的最小合法 JSON；编辑器第一次打开如果报某个组件字段不对，以编辑器报错为准，只改对应处（场景已备份在 `/tmp/level1-first-stubborn.scene.bak-round2`，但 /tmp 重启会丢，编辑器打开前请先在编辑器里另存一份）。
+4. **触摸取消没有 Node 测试**：`onTouchCancel` 是组件层行为，Node 里测不到；本轮修了取消不复位表现层的 bug，须在真机上验（来电/切后台打断后蓄力条是否清零）。
+5. **ChargeBar 填充条无贴图**：见 §11.6，编辑器里指一张贴图即可。
+6. **暂停按钮无行为**：只有外观，工程里没有暂停逻辑；要做暂停再定。
+7. **正式 3D 模型仍缺**：工程里没有任何 `.fbx` / `.glb`；第一关现在是几何体原型（球体羊、立方体箱、圆柱弹簧、盒子岛、旗杆+旗面），不是正式模型。
+
+### 11.8 Windows 下一步操作说明
+
+1. 按 §9 的步骤打开工程（仓库已更新到第三轮，见 §11.9），双击 `level1-first-stubborn.scene`，看控制台有无红字——重点看本轮新增的 UITransform/Label/ProgressBar/Button 有没有报错，有错只改场景对应处。
+2. 先做 §10.5 的两张截图发回来（静态 + 冲刺中），并确认 HUD 显示正常、重试按钮点得动。
+3. 给 ChargeBar 的 `barSprite` 指一张贴图（任意白底图），让蓄力条填充可见。
+4. 再做 §10.4 的真机核对清单，重点是第 1 条（两台不同比例手机的四角坐标 + `getVisibleOrigin()`）和第 4 条（60Hz vs 120Hz），外加触摸取消后蓄力条是否清零。
+5. 对 §10.6 第 2 条（盲拉）定方案。
+6. 以上都确认后，再走微信构建（§5 第 4–5 步）。
+
+### 11.9 提交
+
+本轮改动在本地工程，未推 GitHub（按任务要求由用户推）。改动文件见 §11.2；测试结果：`tsc --noEmit` 通过、`npm test` 99/99、第一关扫测 46/46、灰盒审计 73/73。以上全是本机 Node 逻辑模拟与文件校验，**不是编辑器运行、不是真机测试**。

@@ -211,10 +211,14 @@ export class GameController extends Component {
     private onTouchCancel(): void {
         // 触摸取消 = 不发射：手指被系统打断（来电、切后台、手势冲突）时走这里，
         // 直接回待机，不建 stepper、不计数。取消后 power 清零，下次按住重新蓄力。
+        // 第三轮补：取消也要把蓄力表现和 HUD 清零，否则羊还歪着、蓄力条还满着
+        // （之前只清了 this.power，表现层没复位）。
         this.dragging = false;
         if (this.phase === 'charge') {
             this.phase = 'plan';
             this.power = 0;
+            this.sheepNode?.getComponent(SheepController)?.applyCharge(chargeFeedback(0));
+            this.hud?.showCharge(chargeFeedback(0));
         }
     }
 

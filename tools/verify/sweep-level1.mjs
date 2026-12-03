@@ -120,6 +120,18 @@ check('羊附近 X 比例约 0.55 逻辑单位/像素',
     p0 !== null && px !== null && close(px.x - p0.x, 0.548, 0.01), px && p0 ? `${(px.x - p0.x).toFixed(3)}` : 'null');
 check('羊附近 Y 比例约 0.74 逻辑单位/像素',
     p0 !== null && py !== null && close(py.y - p0.y, 0.736, 0.01), py && p0 ? `${(py.y - p0.y).toFixed(3)}` : 'null');
+// 偏离正中的竖直拖：透视带一点 X 分量（第三轮新增；旧注释“边缘约 4.5°”是错的，
+// 实测 x=100 处就偏 7.2°，越靠边缘越大——这是透视单应的真实几何，不是误差）
+const vOff = screenDragToLogicDir(100, 640, 100, 740, 197);
+check('偏离正中的竖直拖（x=100）约 82.8°（带 7.2° 的 X 分量）',
+    vOff !== null && close(angleDeg(vOff), 82.79, 0.5), vOff ? `角度 ${angleDeg(vOff).toFixed(2)}°` : 'null');
+const vOffR = screenDragToLogicDir(620, 640, 620, 740, 197);
+check('右侧对称位置竖直拖约 97.2°（X 分量反向，对称）',
+    vOffR !== null && close(angleDeg(vOffR), 97.21, 0.5), vOffR ? `角度 ${angleDeg(vOffR).toFixed(2)}°` : 'null');
+// 屏幕左边缘起拖的水平拖动仍是纯 X，不会返回 null
+const edgeH = screenDragToLogicDir(20, 640, 120, 640, 197);
+check('左边缘起拖的水平拖动 → 逻辑 (1, 0)',
+    edgeH !== null && close(edgeH.x, 1, 1e-9) && close(edgeH.y, 0, 1e-9), JSON.stringify(edgeH));
 
 // ================= 固定 60Hz 步进（第二轮审查任务一） =================
 // 真实游戏的 FixedStepRunner 和模拟 simulateSprint 必须调同一个 SprintStepper、

@@ -1,7 +1,9 @@
 // 第一关 3D 灰盒代码级审计（第二轮审查任务四）。
 // 跑法：先 npm run build:core，再 node tools/verify/greybox-check.mjs
 // 审的是代码和数据，不是编辑器运行：
-//  - 场景 JSON：27 个对象、0 悬空引用、相机/Canvas/绑定都在位；
+//  - 场景 JSON：49 个对象、0 悬空引用、相机/Canvas/绑定都在位；
+//    HUD 已补齐基础组件（第三轮）：8 个节点都有 UITransform，5 个 Label、
+//    1 个 ProgressBar、2 个 Button 俱全，HUD 节点挂在 Canvas 下面；
 //  - 几何体：按 LevelLoader + primitive-factory 的代码算出每个几何体的
 //    尺寸和位置，核对底面贴地、无零缩放、无错误父节点；
 //  - 比例与镜头：羊/岛/箱/旗的比例、相机角度、跟随范围、出生点可见范围。
@@ -27,7 +29,7 @@ const byId = new Map(scene.map((o, i) => [i, o]));
 const ref = (r) => (r && typeof r === 'object' && '__id__' in r ? byId.get(r.__id__) : null);
 
 console.log('== 场景 JSON 结构 ==');
-check('场景共 27 个对象', scene.length === 27, `实际 ${scene.length}`);
+check('场景共 49 个对象（第三轮：HUD 组件 + 2 个按钮文字节点）', scene.length === 49, `实际 ${scene.length}`);
 // 0 悬空引用：每个 __id__ 都指到存在的对象，每个节点的 _parent 都存在
 let dangling = 0;
 for (const o of scene) {
@@ -112,6 +114,69 @@ const radius = SHEEP_DEFS[FIRST_LEVEL_SHEEP].radius;
 check('蓬松羊球半径 34，球底贴地 y=60', radius === 34);
 // 生成节点数：地形 1 + 土坡 1 + 木箱 1 + 弹簧 2 + 旗 2 = 7，加 Sheep 节点共 8 个 3D 节点
 check('运行时 3D 节点共 7 个生成 + 1 个羊', FIRST_LEVEL.mechanisms.length === 2 && FIRST_LEVEL.terrains.length === 1);
+
+console.log('== HUD：基础组件与绑定（第三轮） ==');
+// HUD 必须在 Canvas 下面，UI 节点不在 Canvas 下不渲染（第三轮发现并修掉：
+// 之前 HUD 是场景根节点的直接子节点，Label/Button 加上也显示不出来）
+const hudNode = findNode('HUD');
+const canvasNode = findNode('Canvas');
+check('HUD 节点挂在 Canvas 下面', hudNode && ref(hudNode._parent)?._name === 'Canvas',
+    hudNode ? `父节点 ${ref(hudNode._parent)?._name}` : '无 HUD 节点');
+check('Canvas 的子节点就是 HUD', canvasNode && canvasNode._children.length === 1
+    && ref(canvasNode._children[0])?._name === 'HUD');
+const hudComp = findComp('HUDController');
+const compOf = (nodeName, type) => {
+    const n = findNode(nodeName);
+    if (!n) return null;
+    return n._components.map((c) => ref(c)).find((o) => o && o.__type__ === type) ?? null;
+};
+const nodeHas = (nodeName, type) => compOf(nodeName, type) !== null;
+for (const n of ['LevelLabel', 'TeachingLabel', 'ChargeBar', 'ChargeLabel', 'WoolLabel', 'ResultLabel', 'RetryButton', 'PauseButton']) {
+    check(`HUD 节点 ${n} 有 UITransform`, nodeHas(n, 'cc.UITransform'));
+}
+check('LevelLabel 有 Label 组件', nodeHas('LevelLabel', 'cc.Label'));
+check('TeachingLabel 有 Label 组件', nodeHas('TeachingLabel', 'cc.Label'));
+check('ChargeLabel 有 Label 组件', nodeHas('ChargeLabel', 'cc.Label'));
+check('WoolLabel 有 Label 组件', nodeHas('WoolLabel', 'cc.Label'));
+check('ResultLabel 有 Label 组件', nodeHas('ResultLabel', 'cc.Label'));
+check('ChargeBar 有 ProgressBar 组件', nodeHas('ChargeBar', 'cc.ProgressBar'));
+const bar = compOf('ChargeBar', 'cc.ProgressBar');
+check('ChargeBar 进度初始 0', bar && bar.progress === 0);
+note('ChargeBar 的 barSprite 为空：没有可用的白底贴图资源，不编 SpriteFrame UUID；进度值能正常流动，可见填充条须在编辑器里指一张贴图（DELIVERY §11）。');
+check('RetryButton 有 Button 组件', nodeHas('RetryButton', 'cc.Button'));
+check('PauseButton 有 Button 组件', nodeHas('PauseButton', 'cc.Button'));
+const retryBtn = compOf('RetryButton', 'cc.Button');
+const pauseBtn = compOf('PauseButton', 'cc.Button');
+check('RetryButton 过渡方式 NONE（不依赖 Sprite 做颜色过渡）', retryBtn && retryBtn.transition === 0);
+check('PauseButton 过渡方式 NONE', pauseBtn && pauseBtn.transition === 0);
+check('RetryButton 可交互', retryBtn && retryBtn.interactable === true);
+check('PauseButton 可交互', pauseBtn && pauseBtn.interactable === true);
+check('RetryButton 有文字子节点', findNode('RetryButtonLabel') !== undefined);
+check('PauseButton 有文字子节点', findNode('PauseButtonLabel') !== undefined);
+check('按钮文字子节点在按钮节点下面',
+    ref(findNode('RetryButtonLabel')._parent)?._name === 'RetryButton'
+    && ref(findNode('PauseButtonLabel')._parent)?._name === 'PauseButton');
+// HUDController 绑定：Label/ProgressBar 类型的属性指向组件对象，Node 类型的指向节点
+const expectComp = (prop, type) => hudComp && ref(hudComp[prop])?.__type__ === type;
+check('HUDController.levelLabel 指向 Label 组件', expectComp('levelLabel', 'cc.Label'));
+check('HUDController.teachingLabel 指向 Label 组件', expectComp('teachingLabel', 'cc.Label'));
+check('HUDController.chargeBar 指向 ProgressBar 组件', expectComp('chargeBar', 'cc.ProgressBar'));
+check('HUDController.chargeLabel 指向 Label 组件', expectComp('chargeLabel', 'cc.Label'));
+check('HUDController.woolLabel 指向 Label 组件', expectComp('woolLabel', 'cc.Label'));
+check('HUDController.resultLabel 指向 Label 组件', expectComp('resultLabel', 'cc.Label'));
+check('HUDController.retryButton 指向 RetryButton 节点',
+    hudComp && ref(hudComp.retryButton)?._name === 'RetryButton');
+check('HUDController.pauseButton 指向 PauseButton 节点',
+    hudComp && ref(hudComp.pauseButton)?._name === 'PauseButton');
+// GameController.hud 是 HUDController 类型：指向组件对象（第三轮修正：原来指向 HUD 节点）
+check('GameController.hud 指向 HUDController 组件', gc && ref(gc.hud)?.__type__ === 'HUDController');
+// HUD 节点位置都在 Canvas 范围内（x -360..360，y -640..640）
+const inCanvas = ['LevelLabel', 'TeachingLabel', 'ChargeBar', 'ChargeLabel', 'WoolLabel', 'ResultLabel', 'RetryButton', 'PauseButton']
+    .every((n) => {
+        const node = findNode(n);
+        return node && Math.abs(node._position.x) <= 360 && Math.abs(node._position.y) <= 640;
+    });
+check('全部 HUD 节点位置在 Canvas 范围内', inCanvas);
 
 console.log('== 比例与镜头 ==');
 note(`羊直径 68 = 木箱边长 68（1:1），羊不会比箱子小到看不清`);
