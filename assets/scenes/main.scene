@@ -23,6 +23,12 @@
       },
       {
         "__id__": 4
+      },
+      {
+        "__id__": 12
+      },
+      {
+        "__id__": 13
       }
     ],
     "_active": true,
@@ -249,7 +255,9 @@
     "levelRoot": {
       "__id__": 7
     },
-    "hud": null
+    "hud": {
+      "__id__": 9
+    }
   },
   {
     "__type__": "HUDController",
@@ -280,5 +288,110 @@
     },
     "_enabled": true,
     "_enabledInHierarchy": true
+  },
+  {
+    "__type__": "cc.Node",
+    "_active": true,
+    "_children": [],
+    "_components": [
+      {
+        "__id__": 14
+      }
+    ],
+    "_layer": 1,
+    "_name": "MainCamera",
+    "_objFlags": 0,
+    "_parent": {
+      "__id__": 1
+    },
+    "_position": {
+      "__type__": "cc.Vec3",
+      "x": 480,
+      "y": 560,
+      "z": 560
+    },
+    "_prefab": null,
+    "_rotation": {
+      "__type__": "cc.Quat",
+      "w": 0.934,
+      "x": -0.357,
+      "y": 0,
+      "z": 0
+    },
+    "_scale": {
+      "__type__": "cc.Vec3",
+      "x": 1,
+      "y": 1,
+      "z": 1
+    }
+  },
+  {
+    "__type__": "cc.Node",
+    "_active": true,
+    "_children": [],
+    "_components": [
+      {
+        "__id__": 15
+      }
+    ],
+    "_layer": 1,
+    "_name": "MainLight",
+    "_objFlags": 0,
+    "_parent": {
+      "__id__": 1
+    },
+    "_position": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "_prefab": null,
+    "_rotation": {
+      "__type__": "cc.Quat",
+      "w": 0.906,
+      "x": -0.423,
+      "y": 0,
+      "z": 0
+    },
+    "_scale": {
+      "__type__": "cc.Vec3",
+      "x": 1,
+      "y": 1,
+      "z": 1
+    }
+  },
+  {
+    "__type__": "cc.Camera",
+    "_enabled": true,
+    "_enabledInHierarchy": true,
+    "_name": "",
+    "_objFlags": 0,
+    "clearFlags": 7,
+    "far": 3000,
+    "fov": 50,
+    "near": 1,
+    "node": {
+      "__id__": 12
+    },
+    "projection": 1
+  },
+  {
+    "__type__": "cc.DirectionalLight",
+    "_enabled": true,
+    "_enabledInHierarchy": true,
+    "_name": "",
+    "_objFlags": 0,
+    "color": {
+      "__type__": "cc.Color",
+      "a": 255,
+      "b": 240,
+      "g": 252,
+      "r": 255
+    },
+    "illuminance": 1.1,
+    "node": {
+      "__id__": 13
+    }
   }
 ]

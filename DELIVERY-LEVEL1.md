@@ -53,16 +53,20 @@
 4. 菜单 → 项目 → 构建发布 → 平台选微信小游戏 → AppID `wx0000000000000000` → 构建。
 5. 微信开发者工具导入构建产物 `build/wechatgame/`（不是 Cocos 工程文件夹），编译、真机试玩。
 
+> **2026-12-03 新增：2.5D 实施方案见 `assets/docs/2.5d-plan.md`**——场景可打开性审计（本轮重做）、
+> 坐标换算、物理决策（**保留自定义模拟，不改 Cocos 3D 刚体**，理由见该文件 §3）、第一关 6 项 3D 资源清单、
+> 绑定缺口、Windows 第一步。§6、§7 已按本轮状态更新。
+
 ## 6. 运行条件审计（2026-12-03 实测结果，不是猜的）
 
 | 检查项 | 结果 |
 |---|---|
 | `project.json` | 合法，`creator.version 3.8.6`；`settings/v2`、`profiles/v2` 存在但内容极简（只有 id/version） |
 | 场景 JSON | `level1-first-stubborn.scene` 和 `main.scene` 都是合法 JSON，无悬空引用（`__id__` 全部能对上） |
-| 相机 / 灯光 | **主场景没有**：`main.scene` 里既没有 Camera 也没有灯光。第一关场景已补：`MainCamera`（斜俯视，位置 480/560/560、俯角约 42°）+ `MainLight`（平行光）——都是手写的，编辑器第一次打开必须重存一次才算数 |
-| 3D 物理组件 | **一个都没有**：全工程搜不到 `RigidBody3D` / `Collider3D` / `PhysicsSystem`。物理是 `core/physics.ts` 里的自定义 2D 侧视模拟（重力+摩擦+反弹），`GameController.update()` 里又同步实现了一份。任务书要求“3D 刚体与碰撞系统”**尚未实现**，目前只是逻辑模拟 |
-| 羊的 2D 立绘 | 第一关场景已去掉：`Sheep` 节点上没有 Sprite 组件，取而代之的是空子节点 `ModelSlot_FluffySheep_3D_PENDING`。但 `SheepController` 的 `sprite` / 三张立绘属性还在代码里（默认空），正式版要换成模型引用 |
-| HUD 绑定 | **缺失**：两个场景里都没有 Label / ProgressBar / Button 子节点，`HUDController` 的关卡名、蓄力条、重试/暂停按钮属性全是空——编辑器里跑起来也看不到蓄力条和结果文字，必须在编辑器里建 HUD 子节点并绑定。本次已修好两处接线：第一关场景把 `GameController.hud` 指到 HUD 节点、`fx` 指到 EffectsController；代码里 `GameController.onLoad()` 接上了 `hud.bindRetry()`（之前定义了但没人调用，重试按钮点不动） |
+| 相机 / 灯光 | **已补齐（本轮）**：`main.scene` 也补了 MainCamera + MainLight，与第一关场景同一规格（480/560/560、俯角约 42°、FOV 50；平行光亮度 1.1）。都是手写的，编辑器第一次打开必须重存一次才算数。另发现真问题：按现有相机，竖屏手机一次只看得到约 395 逻辑单位宽（关卡宽 960），需新建 `CameraFollow.ts` 让相机 X 跟着羊走（见 `2.5d-plan.md` §2.4） |
+| 3D 物理组件 | **一个都没有**（本轮重查确认）：全工程搜不到 `RigidBody3D` / `Collider3D` / `PhysicsSystem`。**决策已定：保留自定义模拟，不改 3D 刚体**（理由见 `2.5d-plan.md` §3：规则不是真实物理、确定性扫测、运动本就在一个平面上、迁移成本大于收益）。下一步是把 `simulateSprint()` 和 `GameController.update()` 两份重复实现合并成一个 `SprintStepper`，不是加刚体 |
+| 羊的 2D 立绘 | 第一关场景已去掉：`Sheep` 节点上没有 Sprite 组件，取而代之的是空子节点 `ModelSlot_FluffySheep_3D_PENDING`。但 `SheepController` 的 `sprite` / 三张立绘属性还在代码里（默认空），正式版要换成模型引用。**本轮没在 JSON 里绑立绘**：图片 `.meta` 里没有 `subMetas`，SpriteFrame 真实 UUID 拿不到，编一个就是悬空引用，等编辑器导入图片后按 `2.5d-plan.md` §5.3 绑定 |
+| HUD 绑定 | **部分修复（本轮）**：第一关场景 HUD 节点下新建 8 个空占位节点（LevelLabel / TeachingLabel / ChargeBar / ChargeLabel / WoolLabel / ResultLabel / RetryButton / PauseButton），尚无任何组件；`HUDController` 8 个属性仍全空。加 Label / ProgressBar / Button 组件和绑定必须在编辑器里做（步骤见 `2.5d-plan.md` §5.3）。`main.scene` 的 GameController.hud 本轮由 `null` 改为指向 HUDController |
 | 特效 | `EffectsController` 是文字节点占位（💨/⭐/🪵），正式 3D 粒子还没做 |
 | 关卡元素生成 | `LevelLoader` 在运行时按数据生成**文字标签占位节点**（“木箱”“弹簧垫”“🏁 终点”），不是 3D 预制件；正式版要换成 3D 场景预制件 |
 | 微信构建 | 没构建过；构建模板在 `build-templates/wechatgame/`，AppID 已填 |
@@ -70,8 +74,9 @@
 ## 7. 还没完成的功能清单
 
 - [ ] 真实 3D 蓬松羊模型（FBX/GLB）+ 9 个动画
-- [ ] 3D 草原浮岛、木箱、弹簧、终点旗模型/预制件（替换 LevelLoader 的文字占位）
-- [ ] 3D 刚体与碰撞系统（替换自定义 2D 模拟，或证明 2D 模拟已满足任务书要求）
+- [ ] 3D 草原浮岛、木箱、弹簧、终点旗、背景装饰模型/预制件（替换 LevelLoader 的文字占位；共 6 项，规格见 `2.5d-plan.md` §4）
+- [ ] ~~3D 刚体与碰撞系统~~——**已决定不做**：保留自定义模拟（见 `2.5d-plan.md` §3）；待做的是把两份重复实现合并成 `SprintStepper` + 修触摸方向换算 bug
+- [ ] 新建 `CameraFollow.ts`（相机 X 跟随羊，见 `2.5d-plan.md` §2.4）
 - [ ] 在 Cocos Creator 3.8 编辑器里打开工程、重存场景、绑定 HUD 子节点和模型槽位
 - [ ] 编辑器里跑通第一关（拖拽、冲刺、撞箱、弹簧、胜负、重试）
 - [ ] 构建微信小游戏并在微信开发者工具里编译通过
@@ -87,3 +92,4 @@
 - 备份验证：189 个文件、26,071,930 字节，`diff -r` 为空。
 - 调参记录：弹簧 500/80° 时去掉弹簧也能赢（弹簧是摆设），改成旗子抬高到 y=200 + 弹簧 700/80° 后弹簧成为必需品；弹簧 780 时飞过头。
 - **未验证**：编辑器打开、微信构建、模拟器、真机。以上“已验证”只是 Node 逻辑模拟和文件校验，不是实际运行测试。
+- 2026-12-03 2.5D 轮：场景 JSON 重校验（两场景 0 悬空引用、父子一致、`.meta` UUID 0 重复）、`first-level.ts.meta` 新建、HUD 8 个空占位节点、主场景补相机/灯光与 hud 绑定；改后 `tsc` 通过，扫测 69/69、12/12 与改前一致。详见 `assets/docs/2.5d-plan.md`。

@@ -5,6 +5,9 @@
 > 第一关场景：`assets/scenes/level1-first-stubborn.scene`（只含草原浮岛、蓬松羊、木箱、弹簧、终点旗、相机、基础 UI）。
 > 交付清单见项目根目录 `DELIVERY-LEVEL1.md`；蓬松羊建模规格见 `assets/docs/fluffy-sheep-3d-model-spec.md`；
 > Windows 操作指南见 `assets/docs/windows-setup.md`。
+> **2.5D 实施方案（2026-12-03，ChatGPT 审完仓库后出的）：`assets/docs/2.5d-plan.md`——
+> 场景可打开性审计、坐标换算、保留自定义物理的决定、第一关 6 项 3D 资源清单、绑定缺口、Windows 第一步。
+> 注意：文件级审计通过 ≠ 编辑器打开通过，编辑器实测仍未做。
 > 完整备份（10 关 + 三只羊）：`workspace/cocos/yang-liao-ge-jiang-backup-10levels-2026-12-03/`（189 文件，`diff -r` 为空）。
 
 > 按她那份策划书 v1.0（2026-12-03，`review-her-design/羊了个犟_游戏策划与开发说明.docx`）搭的 Cocos Creator 3.x 工程。
