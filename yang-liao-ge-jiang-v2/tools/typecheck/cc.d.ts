@@ -25,6 +25,8 @@ declare module 'cc' {
         constructor(name?: string);
         name: string;
         parent: Node | null;
+        /** 子节点数组（真实引擎的公开 API；诊断日志用它数 LevelRoot 的子节点） */
+        readonly children: Node[];
         position: Vec3;
         angle: number;
         setPosition(x: number | Vec3, y?: number, z?: number): void;

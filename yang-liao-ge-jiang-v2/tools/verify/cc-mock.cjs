@@ -37,6 +37,8 @@ class Node {
         this._parent = null;
     }
     get parent() { return this._parent; }
+    /** 子节点数组（真实引擎的公开 API；LevelView.build 的诊断日志用它计数） */
+    get children() { return this._children; }
     set parent(p) {
         if (this._parent === p) return;
         if (this._parent) {

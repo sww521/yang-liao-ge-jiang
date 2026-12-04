@@ -73,6 +73,10 @@ export class LevelView extends Component {
         const cloth = boxNode('flag-cloth', 60, 40, 4, PRIMITIVE_COLORS.flagRed, level.flag.x + 32, level.flag.y + 100, 0);
         cloth.parent = this.node;
         this.built.push(cloth);
+        // 诊断日志：证明 build() 跑完、节点确实挂到了 LevelRoot 下。
+        // 只打印，不吞异常；若 build() 中途抛错，这行不会打印，去 DevTools 看异常原文。
+        console.log('[DIAG] LevelView.build done: level=%d built=%d LevelRoot.children=%d',
+            level.id, this.built.length, this.node.children.length);
     }
 
     /** 一个机关对应一个或多个几何体节点（弹簧是底座 + 弹簧圈两个） */

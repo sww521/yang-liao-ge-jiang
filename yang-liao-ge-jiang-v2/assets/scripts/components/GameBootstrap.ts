@@ -34,6 +34,10 @@ export class GameBootstrap extends Component {
     private flow: GameFlow | null = null;
 
     onLoad(): void {
+        // 诊断日志：证明 onLoad 是否执行、4 个引用在运行时是否非空。
+        // 只打印，不吞异常；成功路径此前没有任何日志，Console 干净不能证明 onLoad 跑过。
+        console.log('[DIAG] GameBootstrap.onLoad enter: sheepNode=%s levelRoot=%s mainCamera=%s hudRoot=%s',
+            !!this.sheepNode, !!this.levelRoot, !!this.mainCamera, !!this.hudRoot);
         // 四个节点都是必填：缺哪个就明说缺哪个，不静默跑一个半残的游戏。
         // mainCamera 必填（相机跟随与触摸换算都依赖它），与 EDITOR-SETUP.md 一致。
         if (!this.sheepNode) { console.error('[GameBootstrap] 缺 sheepNode：请在编辑器里把 Sheep 节点拖进 GameBootstrap.sheepNode'); return; }

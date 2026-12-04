@@ -49,6 +49,10 @@ export class HudView extends Component {
                 }
             });
         }
+        // 诊断日志：证明 HudView.onLoad 是否执行、关键 3 个子节点是否找到。
+        // 只打印，不吞异常；levelLabel 为 null 时 showLevel() 会静默跳过赋值。
+        console.log('[DIAG] HudView.onLoad: levelLabel=%s teachingLabel=%s retryButton=%s',
+            !!this.levelLabel, !!this.teachingLabel, !!this.retryButton);
     }
 
     private findNode(name: string): Node | null {

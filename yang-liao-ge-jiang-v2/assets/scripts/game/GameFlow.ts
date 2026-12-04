@@ -72,6 +72,8 @@ export class GameFlow {
 
     /** 启动：订阅输入、加载第一关。由 GameBootstrap.onLoad 调一次。 */
     public start(): void {
+        // 诊断日志：证明 start() 是否被调用（即 onLoad 走完了 addComponent 链）。
+        console.log('[DIAG] GameFlow.start enter');
         if (this.started) return;
         this.started = true;
         validateLevels();
