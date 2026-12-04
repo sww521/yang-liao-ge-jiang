@@ -85,6 +85,15 @@ const primitive = {
     cylinder: () => ({}),
     plane: () => ({}),
 };
+// 3.8.6 真实 API：建网格走 utils.MeshUtils.createMesh(IGeometry)。
+// （旧 mock 里的 Mesh.assignPrimitive 是不存在的 API，已随 primitive-factory 一并修正。）
+const utils = {
+    createMesh: (geo, out) => out || new Mesh(),
+    MeshUtils: {
+        createMesh: (geo, out) => out || new Mesh(),
+        createDynamicMesh: (geo, out) => out || new Mesh(),
+    },
+};
 class Label extends Component { constructor() { super(); this.string = ''; this.fontSize = 24; this.color = new Color(); } }
 class ProgressBar extends Component { constructor() { super(); this.progress = 0; this.barSprite = null; } }
 class Button extends Component {
@@ -142,7 +151,7 @@ const _decorator = {
 
 module.exports = {
     Vec2, Vec3, Color, Node, Component, Sprite, SpriteFrame,
-    Mesh, MeshRenderer, Material, primitive,
+    Mesh, MeshRenderer, Material, primitive, utils,
     Label, ProgressBar, Button, CCFloat, CCInteger, CCBoolean,
     input, Input, EventTouch, view, resources, tween, _decorator,
 };

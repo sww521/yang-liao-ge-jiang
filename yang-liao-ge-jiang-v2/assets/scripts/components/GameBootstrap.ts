@@ -34,9 +34,11 @@ export class GameBootstrap extends Component {
     private flow: GameFlow | null = null;
 
     onLoad(): void {
-        // 缺节点就明说缺哪个，不静默跑一个半残的游戏
+        // 四个节点都是必填：缺哪个就明说缺哪个，不静默跑一个半残的游戏。
+        // mainCamera 必填（相机跟随与触摸换算都依赖它），与 EDITOR-SETUP.md 一致。
         if (!this.sheepNode) { console.error('[GameBootstrap] 缺 sheepNode：请在编辑器里把 Sheep 节点拖进 GameBootstrap.sheepNode'); return; }
         if (!this.levelRoot) { console.error('[GameBootstrap] 缺 levelRoot：请在编辑器里把 LevelRoot 节点拖进 GameBootstrap.levelRoot'); return; }
+        if (!this.mainCamera) { console.error('[GameBootstrap] 缺 mainCamera：请在编辑器里把 MainCamera 节点拖进 GameBootstrap.mainCamera'); return; }
         if (!this.hudRoot) { console.error('[GameBootstrap] 缺 hudRoot：请在编辑器里把 HUD 节点拖进 GameBootstrap.hudRoot'); return; }
 
         // 表现层组件全部由这里挂上（运行时 addComponent），编辑器里不用再挂它们
@@ -44,13 +46,8 @@ export class GameBootstrap extends Component {
         const level = this.levelRoot.addComponent(LevelView);
         const hud = this.hudRoot.addComponent(HudView);
         const fx = this.node.addComponent(EffectsView);
-        let camera: CameraRig | null = null;
-        if (this.mainCamera) {
-            camera = this.mainCamera.addComponent(CameraRig);
-            camera.target = this.sheepNode;
-        } else {
-            console.warn('[GameBootstrap] 未填 mainCamera：相机不跟随，触摸换算按羊位置估算相机 X');
-        }
+        const camera = this.mainCamera.addComponent(CameraRig);
+        camera.target = this.sheepNode;
 
         this.flow = new GameFlow({ sheep, level, hud, fx, camera });
         this.flow.start();

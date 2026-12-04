@@ -10,8 +10,9 @@
 
 1. 打开 Cocos Creator 3.8.6，建一个 **空项目**（Empty），名字任意（建议 `yang-liao-ge-jiang-v2`）。
 2. 把本目录 `yang-liao-ge-jiang-v2/assets/scripts/` 整个复制到新项目的 `assets/scripts/` 下。
-3. 把 `assets/resources/white.png` 也复制过去（64×64 纯白图，蓄力条填充用；没有它蓄力条只跑进度不显示填充）。
-   - 若没有这张图：先随便放一张纯白小图到 `assets/resources/`，命名为 `white.png`，编辑器导入后会自动生成 SpriteFrame。
+3. 把 `assets/resources/white.png` 也复制过去（64×64 纯白图，已包含在本目录，SHA-256 见 PHASE1-REPORT；蓄力条填充用；没有它蓄力条只跑进度不显示填充）。
+   - 编辑器导入时会自动为它生成 `white.png.meta`（内含 SpriteFrame 的 UUID）并生成 SpriteFrame 资源。**不要手写 .meta**——UUID 以编辑器生成为准。
+   - 代码里 `HudView` 用 `resources.load('white', SpriteFrame)` 加载它：路径 `'white'` 就是 `assets/resources/` 下不带扩展名的 `white`，与 `white.png` 对应。
 4. 等编辑器编译完脚本（Console 没有红字才算好；若报脚本错误，把报错原文发回）。
 
 > 注意：不要把原工程 `yang-liao-ge-jiang/` 的场景文件拷过来——那是手写的旧场景，正是要扔掉的东西。
@@ -20,7 +21,9 @@
 
 ## 二、建场景（全部在编辑器里点）
 
-新建场景，命名 `level1-first-stubborn`。按下面的树建节点（名字必须一字不差，`HudView` 按名字找子节点）：
+新建场景，命名 `level1-first-stubborn`。按下面的树建节点：
+
+> 名字说明：**只有 HUD 的 8 个子节点名字必须一字不差**（`HudView` 按名字找它们，错一个少一块）；顶层节点（Game / MainCamera / MainLight / Sheep / LevelRoot / Canvas / HUD）的名字只是建议——它们是靠拖进 `GameBootstrap` 的 `@property` 框来引用的，不靠名字。统一用下面的名字最省事。
 
 ```
 level1-first-stubborn
@@ -36,7 +39,7 @@ level1-first-stubborn
 ├── Canvas                ← Canvas 组件 + UITransform
 │     Canvas：Design Resolution 720×1280，Fit Height 与 Fit Width 都勾上
 │     UITransform：Content Size 720×1280，锚点 (0.5, 0.5)
-│   └── HUD               ← 空节点（Canvas 的子节点），挂 HudView（由 Bootstrap 代挂，不用手动挂）
+│   └── HUD               ← 空节点（Canvas 的子节点；HudView 由 Bootstrap 在运行时挂到它上面，编辑器里不用手动挂）
 │       ├── LevelLabel        ← Label：“第 1 关 · 第一次犟起来”（位置约 -340, 600）
 │       ├── TeachingLabel     ← Label：教学文案（位置约 -340, 540）
 │       ├── ChargeBar         ← ProgressBar（位置约 0, -560）
@@ -51,6 +54,7 @@ level1-first-stubborn
 
 - **3D 节点（Game / MainCamera / MainLight / Sheep / LevelRoot）的 Layer 保持默认（DEFAULT，值为 1）。**
 - **UI 节点（Canvas / HUD 及全部子节点）的 Layer 设为 UI_2D。**（Canvas 节点建好后默认就是 UI_2D；子节点继承。）
+- `MainCamera` 在编辑器里填 (480, 560, 560) 即可；游戏一启动 `CameraRig` 会把它吸附到羊的上方（X 夹取 197–763），所以运行时相机 X 会变到 197 附近，这是跟随逻辑在工作，不是位置丢了。
 - HUD 各子节点的位置是设计分辨率 720×1280 下的坐标，锚点 (0.5, 0.5)。位置不精确也没关系，先能显示出来再调。
 - `ChargeBar` 的 `barSprite` 可以先空着——运行时 `HudView` 会自动加载 `resources/white` 补上。
 - `PauseButton` 目前只有外观（暂停逻辑未做），先摆上占位。

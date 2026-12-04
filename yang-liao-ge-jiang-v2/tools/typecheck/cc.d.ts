@@ -47,12 +47,19 @@ declare module 'cc' {
     }
     export class SpriteFrame {}
     // ---- 3D 几何体骨架用的声明（primitive-factory.ts）----
-    // ⚠️ 未经编辑器实测：以下 API 名字是按 Cocos Creator 3.8 公开 API 写的，
-    // 本机没有编辑器，无法核对。第一次在编辑器里打开如果报 API 不存在，
-    // 以编辑器报错为准改这里，不要改调用方。
-    export class Mesh {
-        assignPrimitive(primitive: unknown): void;
+    // 依据：Cocos Creator 3.8.6 引擎源码（cocos-engine v3.8.6，2026-12-04 核查），
+    // 见 primitive-factory.ts 文件头的核查记录。
+    // 注意：Mesh 没有 assignPrimitive()，不要把它加回来；建网格走
+    // utils.MeshUtils.createMesh(geometry)。
+    export interface IGeometry {
+        positions: number[];
+        normals?: number[];
+        uvs?: number[];
+        indices?: number[];
+        minPos?: unknown;
+        maxPos?: unknown;
     }
+    export class Mesh {}
     export class MeshRenderer extends Component {
         mesh: Mesh | null;
         material: Material | null;
@@ -62,10 +69,17 @@ declare module 'cc' {
         setProperty(name: string, value: unknown): void;
     }
     export const primitive: {
-        box(options: { width: number; height: number; length: number }): unknown;
-        sphere(options: { radius: number; segments?: number }): unknown;
-        cylinder(options: { radiusTop: number; radiusBottom: number; height: number; segments?: number }): unknown;
-        plane(options: { width: number; length: number }): unknown;
+        box(options: { width?: number; height?: number; length?: number }): IGeometry;
+        sphere(radius?: number, options?: { segments?: number }): IGeometry;
+        cylinder(radiusTop?: number, radiusBottom?: number, height?: number, options?: { radialSegments?: number; heightSegments?: number }): IGeometry;
+        plane(options: { width?: number; length?: number }): IGeometry;
+    };
+    export const utils: {
+        createMesh(geometry: IGeometry, out?: Mesh, options?: unknown): Mesh;
+        MeshUtils: {
+            createMesh(geometry: IGeometry, out?: Mesh, options?: unknown): Mesh;
+            createDynamicMesh(geometry: IGeometry, out?: Mesh, options?: unknown): Mesh;
+        };
     };
     export class Label extends Component {
         string: string;

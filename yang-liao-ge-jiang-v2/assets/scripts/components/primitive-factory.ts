@@ -4,13 +4,24 @@
 // 正式模型到了就把这里的调用换成模型预制件，调用方（LevelView / SheepView）
 // 的接口不用变。
 //
-// ⚠️ 未经编辑器实测：primitive.box/sphere/cylinder/plane、Mesh.assignPrimitive、
-// MeshRenderer.mesh/material、Material.initialize({ effectName: 'builtin-standard' })、
-// builtin-standard 的 mainColor 属性名，都是按 Cocos Creator 3.8 的公开 API 写的，
-// 本机没有编辑器，无法实测。第一次在编辑器里打开如果报某个 API 不存在，
-// 只改这一个文件即可，不要动调用方。
+// API 依据（Cocos Creator 3.8.6 引擎源码，cocos-engine v3.8.6，2026-12-04 核查）：
+//  - primitive.box/sphere/cylinder 返回 IGeometry（cocos/primitive/{box,sphere,cylinder}.ts）。
+//    注意签名不是全对象：box({ width, height, length }) 是对象；
+//    sphere(radius, { segments })、cylinder(radiusTop, radiusBottom, height, { radialSegments })
+//    的尺寸是位置参数，圆柱的段数叫 radialSegments。
+//  - Mesh 没有 assignPrimitive()（cocos/3d/assets/mesh.ts 只有
+//    assign(struct: IStruct, data: Uint8Array)）。正确做法是
+//    utils.MeshUtils.createMesh(geometry)（cocos/3d/misc/create-mesh.ts；
+//    官方 3.8 手册《Programmatically Create Meshes》亦如此；
+//    引擎自己的 Primitive 类也是调 createMesh）。
+//  - MeshRenderer.mesh 与 .material 均有 getter/setter（cocos/3d/framework/mesh-renderer.ts
+//    与 cocos/misc/renderer.ts）；Material.initialize(info: IMaterialInfo) 接受
+//    { effectName }（cocos/asset/assets/material.ts）；
+//    builtin-standard effect 存在且定义了 mainColor（editor/assets/effects/builtin-standard.effect）。
+//  - 仍未经过编辑器实测：以上只是源码与手册核查。第一次在编辑器里打开如果报错，
+//    以编辑器报错为准改这里，不要改调用方。
 
-import { Color, Material, Mesh, MeshRenderer, Node, Vec3, primitive } from 'cc';
+import { Color, Material, MeshRenderer, Node, Vec3, primitive, utils } from 'cc';
 
 /** 几何体颜色（RGB 0–255） */
 export interface Rgb { r: number; g: number; b: number; }
@@ -22,10 +33,9 @@ function makeMaterial(c: Rgb): Material {
     return mat;
 }
 
-function meshNode(name: string, geo: unknown, color: Rgb): Node {
+function meshNode(name: string, geo: Parameters<typeof utils.MeshUtils.createMesh>[0], color: Rgb): Node {
     const node = new Node(name);
-    const mesh = new Mesh();
-    mesh.assignPrimitive(geo);
+    const mesh = utils.MeshUtils.createMesh(geo);
     const renderer = node.addComponent(MeshRenderer);
     renderer.mesh = mesh;
     renderer.material = makeMaterial(color);
@@ -41,7 +51,7 @@ export function boxNode(name: string, width: number, height: number, length: num
 
 /** 球体（半径，中心在节点原点） */
 export function sphereNode(name: string, radius: number, color: Rgb, x: number, y: number, z = 0): Node {
-    const node = meshNode(name, primitive.sphere({ radius, segments: 24 }), color);
+    const node = meshNode(name, primitive.sphere(radius, { segments: 24 }), color);
     node.setPosition(new Vec3(x, y, z));
     return node;
 }
@@ -50,7 +60,7 @@ export function sphereNode(name: string, radius: number, color: Rgb, x: number, 
 export function cylinderNode(
     name: string, radiusTop: number, radiusBottom: number, height: number, color: Rgb, x: number, y: number, z = 0,
 ): Node {
-    const node = meshNode(name, primitive.cylinder({ radiusTop, radiusBottom, height, segments: 24 }), color);
+    const node = meshNode(name, primitive.cylinder(radiusTop, radiusBottom, height, { radialSegments: 24 }), color);
     node.setPosition(new Vec3(x, y, z));
     return node;
 }
