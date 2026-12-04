@@ -46,13 +46,13 @@
 
 ## 二、审查事项 2：white.png 已补
 
-- 文件：`yang-liao-ge-jiang-v2/assets/resources/white.png`，**已补进本次提交**（此前第一阶段提交漏了它，属实）。
+- 文件：`yang-liao-ge-jiang-v2/assets/resources/white.png`，**已补进本地 v2 目录**（此前第一阶段提交漏了它，属实）。
 - 内容：64×64 纯白 PNG，RGB 8-bit，4096 个像素全部 (255, 255, 255)，153 字节。
 - SHA-256：`772b05e2e72c0b9bee0afbb1f243d53849cf8b481d50646c5d92f1d63dc65689`
 - 生成方式：Python PIL `Image.new('RGB', (64, 64), (255, 255, 255))`，已用 PIL 与 `file` 命令双重验证（格式 PNG、尺寸 64×64、全白）。
 - 路径对应：`HudView` 用 `resources.load('white', SpriteFrame, …)` 加载，路径 `'white'` 即 `assets/resources/` 下不带扩展名的 `white`，与 `white.png` 对应。
 - **meta 说明**：编辑器导入时自动生成 `white.png.meta`（内含 SpriteFrame 的 UUID）并生成 SpriteFrame 资源。**没有手写 .meta**，UUID 以编辑器生成为准。`EDITOR-SETUP.md` §一已补写这段说明。
-- 注意：`.meta` 文件不进 Git 仓库（编辑器导入时生成），本次提交只含 `white.png` 本身。
+- **交付说明**：`white.png` 是二进制文件，GitHub 推送工具只支持 UTF-8 文本，无法随本次提交进仓库（与此前图片资源的处理方式一致）。文件已随本报告附在聊天里（见回复附件），请把它复制到新项目的 `assets/resources/white.png`；编辑器导入时会自动生成 `.meta`。本地 v2 目录与目标工作区均已存有一份。
 
 ---
 
@@ -112,16 +112,17 @@
 ## 六、审查事项 6：提交信息
 
 - 仓库：https://github.com/sww521/yang-liao-ge-jiang
-- 本次整改提交：待填（提交后补 commit ID）
+- 本次整改提交：`4e72dd77`（完整 `4e72dd770213b5b387783a9988b3302a5a3bfed6`）——“第一阶段审查整改：修 primitive-factory 3处API不兼容（assignPrimitive不存在、sphere/cylinder签名）、mainCamera改为必填、补EDITOR-SETUP说明与审查整改报告”
 - 不覆盖 `d760591d`（第一阶段提交保留）。
-- 修改文件清单（本次提交）：
+- 修改文件清单（本次提交，文本文件）：
   - `yang-liao-ge-jiang-v2/assets/scripts/components/primitive-factory.ts`（修 3 处 API 不兼容 + 更新文件头核查记录）
   - `yang-liao-ge-jiang-v2/assets/scripts/components/GameBootstrap.ts`（mainCamera 改为必填）
-  - `yang-liao-ge-jiang-v2/assets/resources/white.png`（新增，64×64 纯白 PNG）
   - `yang-liao-ge-jiang-v2/tools/typecheck/cc.d.ts`（删 `Mesh.assignPrimitive`，补 `IGeometry` 与 `utils.MeshUtils.createMesh` 真实声明，修正 `primitive` 签名）
   - `yang-liao-ge-jiang-v2/tools/verify/cc-mock.cjs`（补 `utils.createMesh` / `utils.MeshUtils.createMesh`，删 `Mesh.assignPrimitive` 桩）
   - `yang-liao-ge-jiang-v2/assets/docs/EDITOR-SETUP.md`（white.png 的 meta 说明；节点名字硬性/建议的区分；HUD 节点表述；相机吸附说明）
   - `yang-liao-ge-jiang-v2/assets/docs/PHASE1-REVIEW-FIX.md`（本报告，新增）
+  - `yang-liao-ge-jiang-v2/assets/docs/PHASE1-REPORT.md`（顶部加审查整改指向）
+- 另：`yang-liao-ge-jiang-v2/assets/resources/white.png`（新增，64×64 纯白 PNG，二进制）未随本次提交进仓库——GitHub 推送工具只支持 UTF-8 文本。文件已补进本地 v2 目录并随聊天附件交付（见 §二“交付说明”），请复制到新项目 `assets/resources/`。
 - 完整 diff：见 GitHub 提交。
 - API 核查依据：见本报告 §一（含引擎源码文件与行号、官方 3.8 手册）。
 - white.png 资源情况：见本报告 §二。
