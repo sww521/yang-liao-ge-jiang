@@ -30,7 +30,14 @@
 //  - MeshRenderer.mesh 与 .material 均有 getter/setter（cocos/3d/framework/mesh-renderer.ts
 //    与 cocos/misc/renderer.ts）；Material.initialize(info: IMaterialInfo) 接受
 //    { effectName }（cocos/asset/assets/material.ts）；
-//    builtin-standard effect 存在且定义了 mainColor（editor/assets/effects/builtin-standard.effect）。
+//    builtin-standard effect 作为文件存在且定义了 mainColor
+//    （editor/assets/effects/builtin-standard.effect），但这不等于运行时能拿到它：
+//    Material.initialize({ effectName }) 内部是 EffectAsset.get(name) 查静态注册表，
+//    只有被加载过的 effect 才在表里。builtin-standard 在预览运行时没有被加载/注册，
+//    get 返回 null，材质的 passes 就是空数组——这是 2026-12-04 晚三连报错的根因
+//    （见 makeMaterial 里的注释）。builtin-unlit 是引擎自己的默认材质
+//    （Material.initDefault）用的 effect，随引擎初始化就注册，get 一定能拿到，
+//    它也定义了 mainColor（带 USE_COLOR）。所以材质必须用 builtin-unlit。
 //  - 本次修正由 Windows 预览真实报错驱动（primitive 未定义），改后仍须在编辑器里重预览确认。
 
 import { Color, Material, MeshRenderer, Node, Vec3, primitives, utils } from 'cc';
@@ -40,7 +47,28 @@ export interface Rgb { r: number; g: number; b: number; }
 
 function makeMaterial(c: Rgb): Material {
     const mat = new Material();
-    mat.initialize({ effectName: 'builtin-standard' });
+    // 关键：必须用 builtin-unlit，不能用 builtin-standard。
+    // 根因（2026-12-04 晚，Windows 预览三连报错溯源，Cocos Creator 3.8.6 引擎源码）：
+    // Material.initialize({ effectName }) 内部是 EffectAsset.get(name) 查静态注册表
+    // （material.ts _fillInfo → EffectAsset.get → _effects[name]，未注册返回 null）；
+    // builtin-standard 这个 effect 在预览运行时没有被加载/注册，get 返回 null，
+    // _update() 不建 passes，材质的 passes 是空数组。于是：
+    // ① setProperty('mainColor') 找不到可写的 pass → 报 illegal property name: mainColor；
+    // ② MeshRenderer._updateModelParams → Model.initSubModel 传 mat.passes=[]
+    //    → SubModel.initialize 读 passes[0].localSetLayout 抛错；
+    // ③ SubModel 的 _passes 留空是 null → onEnable 的 _updateStandardSkin 里
+    //    getSkinPassIndex 读 null.length 抛错。三条报错是同一根因。
+    // builtin-unlit 是引擎自己的默认材质（Material.initDefault）用的 effect，
+    // 随引擎初始化就注册，get 一定能拿到；它也定义了 mainColor（带 USE_COLOR）。
+    // 这里照搬引擎 initDefault 的写法：builtin-unlit + USE_COLOR + mainColor。
+    // 代价：材质变不发光（unlit），不受 MainLight 影响，灰盒是平面色。
+    // 灰盒阶段这可以接受（要的是可区分的颜色和可见的几何体）；正式 PBR 材质
+    // 在第五阶段美术升级时再用 .mtl 资源接。
+    mat.initialize({
+        effectName: 'builtin-unlit',
+        defines: { USE_COLOR: true },
+        technique: 0,
+    });
     mat.setProperty('mainColor', new Color(c.r, c.g, c.b, 255));
     return mat;
 }

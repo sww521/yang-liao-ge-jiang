@@ -69,7 +69,17 @@ declare module 'cc' {
         material: Material | null;
     }
     export class Material {
-        initialize(options: { effectName?: string }): void;
+        // 真实签名见 cocos/asset/assets/material.ts 的 IMaterialInfo：
+        // { effectAsset?, effectName?, technique?, defines?, states? }。
+        // 注意：effectName 是按名查 EffectAsset 注册表；builtin-standard 在预览运行
+        // 时不在注册表里（见 primitive-factory.ts 文件头），不要用它；用 builtin-unlit。
+        initialize(options: {
+            effectName?: string;
+            effectAsset?: unknown;
+            technique?: number;
+            defines?: Record<string, unknown> | Record<string, unknown>[];
+            states?: Record<string, unknown> | Record<string, unknown>[];
+        }): void;
         setProperty(name: string, value: unknown): void;
     }
     export const primitives: {

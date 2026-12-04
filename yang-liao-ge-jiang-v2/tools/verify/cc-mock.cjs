@@ -79,8 +79,91 @@ class Component {
 class Sprite extends Component { constructor() { super(); this.spriteFrame = null; } }
 class SpriteFrame {}
 class Mesh {}
-class MeshRenderer extends Component { constructor() { super(); this.mesh = null; this.material = null; } }
-class Material { initialize() {} setProperty() {} }
+// ---- 材质 / Effect 注册表（忠实模拟真实引擎 3.8.6 的行为）----
+// 真实引擎里 EffectAsset.get(name) 查静态注册表；只有被加载过的 effect 才在表里。
+// builtin-unlit 随引擎初始化注册（引擎自己的默认材质 Material.initDefault 就用它），
+// builtin-standard 在预览运行时没有被加载/注册，get 返回 null。
+// 这就是 2026-12-04 晚三连报错的根因：用 builtin-standard 初始化的材质拿不到 passes，
+// 导致 localSetLayout / getSkinPassIndex / mainColor 三条报错。
+// mock 必须忠实模拟这一点，否则测试拦不住这个 bug（上一轮 primitives 事件的教训）。
+// 注意：这里故意没有 'builtin-standard'。不要把它加回来；加回来 mock 就和真实引擎
+// 不一致，测试会假通过。
+const _registeredEffects = {
+    'builtin-unlit': {
+        name: 'builtin-unlit',
+        // builtin-unlit.effect 定义了 mainColor（带 USE_COLOR），technique 0 有 pass。
+        techniques: [{ passes: [{ localSetLayout: {}, properties: { mainColor: true } }] }],
+    },
+};
+class EffectAsset {
+    static get(name) { return _registeredEffects[name] || null; }
+    static register(asset) { _registeredEffects[asset.name] = asset; }
+}
+class Material {
+    constructor() {
+        this._effectAsset = null;
+        this._passes = [];
+        this._properties = {};
+    }
+    get passes() { return this._passes; }
+    get effectAsset() { return this._effectAsset; }
+    initialize(info = {}) {
+        // 忠实模拟 material.ts _fillInfo + _update：
+        // effectAsset 优先，其次 effectName 查注册表；查不到则 _effectAsset 为 null，
+        // _update() 不建 passes，passes 保持 []。
+        if (info.effectAsset) {
+            this._effectAsset = info.effectAsset;
+        } else if (info.effectName) {
+            this._effectAsset = EffectAsset.get(info.effectName);
+        }
+        if (this._effectAsset) {
+            // 有 effect 才能建 passes（模拟 _createPasses：取 techniques[techIdx||0] 的 passes）
+            const tech = this._effectAsset.techniques[info.technique || 0];
+            this._passes = tech ? tech.passes.map((p) => ({ ...p })) : [];
+        } else {
+            this._passes = [];
+        }
+    }
+    setProperty(name, value) {
+        // 忠实模拟 material.ts setProperty：逐个 pass 上传，全部失败则警告
+        // warnID(16373, 'illegal property name: <name>')。
+        let ok = false;
+        for (const pass of this._passes) {
+            if (pass.properties && pass.properties[name]) { ok = true; }
+        }
+        if (!ok) {
+            Material._illegalPropertyWarnings.push(name);
+        } else {
+            this._properties[name] = value;
+        }
+    }
+}
+// 记录 setProperty 遇到非法属性名的警告（真实引擎是 console.warn）；测试可断言它为空。
+Material._illegalPropertyWarnings = [];
+class MeshRenderer extends Component {
+    constructor() {
+        super();
+        this.mesh = null;
+        this._material = null;
+    }
+    get material() { return this._material; }
+    set material(mat) {
+        this._material = mat;
+        // 模拟真实引擎 _updateModelParams → initSubModel → SubModel.initialize：
+        // passes 为空时 SubModel.initialize 读 passes[0].localSetLayout 抛错
+        // TypeError: Cannot read properties of undefined (reading 'localSetLayout')。
+        // 真实引擎里这个检查发生在 onLoad/_updateModels 时（节点已在场景中，材质已接好），
+        // mock 在赋值时就校验，等价于“材质一接上就暴露问题”，能拦住无 passes 的材质。
+        // 没设材质时引擎用 builtin missing-material（有 passes），不报错；这里只校验
+        // 显式设置的材质。
+        if (mat) {
+            const passes = mat.passes;
+            if (!passes || passes.length === 0) {
+                throw new TypeError("Cannot read properties of undefined (reading 'localSetLayout')");
+            }
+        }
+    }
+}
 // 3.8.6 真实 API：几何体命名空间叫 primitives（复数），从 'cc' 导入。
 // 'cc' 里没有名叫 primitive（单数）的导出——以前 mock 提供 primitive 是错的，
 // 和真实引擎不一致，导致测试没拦住真机才报的 undefined 错误。mock 不提供 primitive，
