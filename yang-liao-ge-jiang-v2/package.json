@@ -1,0 +1,19 @@
+{
+  "name": "yang-liao-ge-jiang-v2",
+  "version": "3.8.6",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "typecheck": "tsc -p tools/typecheck/tsconfig.json --noEmit",
+    "build": "tsc -p tools/typecheck/tsconfig.json",
+    "test": "node tools/verify/sweep.mjs && node tools/verify/sweep-level1.mjs && node tools/verify/bootstrap-check.mjs",
+    "test:core": "node tools/verify/sweep.mjs && node tools/verify/sweep-level1.mjs",
+    "test:bootstrap": "node tools/verify/bootstrap-check.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "typescript": "^5.6.3"
+  }
+}
