@@ -55,25 +55,31 @@
     "_parent": {
       "__id__": 1
     },
-    "_position": {
+    "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
       "y": 0,
       "z": 0
     },
     "_prefab": null,
-    "_rotation": {
+    "_lrot": {
       "__type__": "cc.Quat",
       "w": 1,
       "x": 0,
       "y": 0,
       "z": 0
     },
-    "_scale": {
+    "_lscale": {
       "__type__": "cc.Vec3",
       "x": 1,
       "y": 1,
       "z": 1
+    },
+    "_euler": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
     }
   },
   {
@@ -101,25 +107,31 @@
     "_parent": {
       "__id__": 1
     },
-    "_position": {
+    "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
       "y": 0,
       "z": 0
     },
     "_prefab": null,
-    "_rotation": {
+    "_lrot": {
       "__type__": "cc.Quat",
       "w": 1,
       "x": 0,
       "y": 0,
       "z": 0
     },
-    "_scale": {
+    "_lscale": {
       "__type__": "cc.Vec3",
       "x": 1,
       "y": 1,
       "z": 1
+    },
+    "_euler": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
     }
   },
   {
@@ -162,25 +174,31 @@
     "_parent": {
       "__id__": 2
     },
-    "_position": {
+    "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
       "y": 0,
       "z": 0
     },
     "_prefab": null,
-    "_rotation": {
+    "_lrot": {
       "__type__": "cc.Quat",
       "w": 1,
       "x": 0,
       "y": 0,
       "z": 0
     },
-    "_scale": {
+    "_lscale": {
       "__type__": "cc.Vec3",
       "x": 1,
       "y": 1,
       "z": 1
+    },
+    "_euler": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
     }
   },
   {
@@ -221,25 +239,31 @@
     "_parent": {
       "__id__": 3
     },
-    "_position": {
+    "_lpos": {
       "__type__": "cc.Vec3",
       "x": 120,
       "y": 60,
       "z": 0
     },
     "_prefab": null,
-    "_rotation": {
+    "_lrot": {
       "__type__": "cc.Quat",
       "w": 1,
       "x": 0,
       "y": 0,
       "z": 0
     },
-    "_scale": {
+    "_lscale": {
       "__type__": "cc.Vec3",
       "x": 1,
       "y": 1,
       "z": 1
+    },
+    "_euler": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
     }
   },
   {
@@ -257,25 +281,31 @@
     "_parent": {
       "__id__": 3
     },
-    "_position": {
+    "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
       "y": 0,
       "z": 0
     },
     "_prefab": null,
-    "_rotation": {
+    "_lrot": {
       "__type__": "cc.Quat",
       "w": 1,
       "x": 0,
       "y": 0,
       "z": 0
     },
-    "_scale": {
+    "_lscale": {
       "__type__": "cc.Vec3",
       "x": 1,
       "y": 1,
       "z": 1
+    },
+    "_euler": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
     }
   },
   {
@@ -377,25 +407,31 @@
     "_parent": {
       "__id__": 1
     },
-    "_position": {
+    "_lpos": {
       "__type__": "cc.Vec3",
       "x": 480,
       "y": 560,
       "z": 560
     },
     "_prefab": null,
-    "_rotation": {
+    "_lrot": {
       "__type__": "cc.Quat",
       "w": 0.934,
       "x": -0.357,
       "y": 0,
       "z": 0
     },
-    "_scale": {
+    "_lscale": {
       "__type__": "cc.Vec3",
       "x": 1,
       "y": 1,
       "z": 1
+    },
+    "_euler": {
+      "__type__": "cc.Vec3",
+      "x": -41.84,
+      "y": 0,
+      "z": 0
     }
   },
   {
@@ -413,25 +449,31 @@
     "_parent": {
       "__id__": 1
     },
-    "_position": {
+    "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
       "y": 0,
       "z": 0
     },
     "_prefab": null,
-    "_rotation": {
+    "_lrot": {
       "__type__": "cc.Quat",
       "w": 0.906,
       "x": -0.423,
       "y": 0,
       "z": 0
     },
-    "_scale": {
+    "_lscale": {
       "__type__": "cc.Vec3",
       "x": 1,
       "y": 1,
       "z": 1
+    },
+    "_euler": {
+      "__type__": "cc.Vec3",
+      "x": -50.05,
+      "y": 0,
+      "z": 0
     }
   },
   {
@@ -445,25 +487,31 @@
     "_parent": {
       "__id__": 6
     },
-    "_position": {
+    "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
       "y": 0,
       "z": 0
     },
     "_prefab": null,
-    "_rotation": {
+    "_lrot": {
       "__type__": "cc.Quat",
       "w": 1,
       "x": 0,
       "y": 0,
       "z": 0
     },
-    "_scale": {
+    "_lscale": {
       "__type__": "cc.Vec3",
       "x": 1,
       "y": 1,
       "z": 1
+    },
+    "_euler": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
     }
   },
   {
@@ -527,25 +575,31 @@
     "_parent": {
       "__id__": 4
     },
-    "_position": {
+    "_lpos": {
       "__type__": "cc.Vec3",
       "x": -340,
       "y": 600,
       "z": 0
     },
     "_prefab": null,
-    "_rotation": {
+    "_lrot": {
       "__type__": "cc.Quat",
       "w": 1,
       "x": 0,
       "y": 0,
       "z": 0
     },
-    "_scale": {
+    "_lscale": {
       "__type__": "cc.Vec3",
       "x": 1,
       "y": 1,
       "z": 1
+    },
+    "_euler": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
     }
   },
   {
@@ -566,25 +620,31 @@
     "_parent": {
       "__id__": 4
     },
-    "_position": {
+    "_lpos": {
       "__type__": "cc.Vec3",
       "x": -340,
       "y": 540,
       "z": 0
     },
     "_prefab": null,
-    "_rotation": {
+    "_lrot": {
       "__type__": "cc.Quat",
       "w": 1,
       "x": 0,
       "y": 0,
       "z": 0
     },
-    "_scale": {
+    "_lscale": {
       "__type__": "cc.Vec3",
       "x": 1,
       "y": 1,
       "z": 1
+    },
+    "_euler": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
     }
   },
   {
@@ -605,25 +665,31 @@
     "_parent": {
       "__id__": 4
     },
-    "_position": {
+    "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
       "y": -560,
       "z": 0
     },
     "_prefab": null,
-    "_rotation": {
+    "_lrot": {
       "__type__": "cc.Quat",
       "w": 1,
       "x": 0,
       "y": 0,
       "z": 0
     },
-    "_scale": {
+    "_lscale": {
       "__type__": "cc.Vec3",
       "x": 1,
       "y": 1,
       "z": 1
+    },
+    "_euler": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
     }
   },
   {
@@ -644,25 +710,31 @@
     "_parent": {
       "__id__": 4
     },
-    "_position": {
+    "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
       "y": -615,
       "z": 0
     },
     "_prefab": null,
-    "_rotation": {
+    "_lrot": {
       "__type__": "cc.Quat",
       "w": 1,
       "x": 0,
       "y": 0,
       "z": 0
     },
-    "_scale": {
+    "_lscale": {
       "__type__": "cc.Vec3",
       "x": 1,
       "y": 1,
       "z": 1
+    },
+    "_euler": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
     }
   },
   {
@@ -683,25 +755,31 @@
     "_parent": {
       "__id__": 4
     },
-    "_position": {
+    "_lpos": {
       "__type__": "cc.Vec3",
       "x": 340,
       "y": 600,
       "z": 0
     },
     "_prefab": null,
-    "_rotation": {
+    "_lrot": {
       "__type__": "cc.Quat",
       "w": 1,
       "x": 0,
       "y": 0,
       "z": 0
     },
-    "_scale": {
+    "_lscale": {
       "__type__": "cc.Vec3",
       "x": 1,
       "y": 1,
       "z": 1
+    },
+    "_euler": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
     }
   },
   {
@@ -722,25 +800,31 @@
     "_parent": {
       "__id__": 4
     },
-    "_position": {
+    "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
       "y": 220,
       "z": 0
     },
     "_prefab": null,
-    "_rotation": {
+    "_lrot": {
       "__type__": "cc.Quat",
       "w": 1,
       "x": 0,
       "y": 0,
       "z": 0
     },
-    "_scale": {
+    "_lscale": {
       "__type__": "cc.Vec3",
       "x": 1,
       "y": 1,
       "z": 1
+    },
+    "_euler": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
     }
   },
   {
@@ -765,25 +849,31 @@
     "_parent": {
       "__id__": 4
     },
-    "_position": {
+    "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
       "y": 80,
       "z": 0
     },
     "_prefab": null,
-    "_rotation": {
+    "_lrot": {
       "__type__": "cc.Quat",
       "w": 1,
       "x": 0,
       "y": 0,
       "z": 0
     },
-    "_scale": {
+    "_lscale": {
       "__type__": "cc.Vec3",
       "x": 1,
       "y": 1,
       "z": 1
+    },
+    "_euler": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
     }
   },
   {
@@ -808,25 +898,31 @@
     "_parent": {
       "__id__": 4
     },
-    "_position": {
+    "_lpos": {
       "__type__": "cc.Vec3",
       "x": 340,
       "y": 540,
       "z": 0
     },
     "_prefab": null,
-    "_rotation": {
+    "_lrot": {
       "__type__": "cc.Quat",
       "w": 1,
       "x": 0,
       "y": 0,
       "z": 0
     },
-    "_scale": {
+    "_lscale": {
       "__type__": "cc.Vec3",
       "x": 1,
       "y": 1,
       "z": 1
+    },
+    "_euler": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
     }
   },
   {
@@ -1208,25 +1304,31 @@
     "_parent": {
       "__id__": 24
     },
-    "_position": {
+    "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
       "y": 0,
       "z": 0
     },
     "_prefab": null,
-    "_rotation": {
+    "_lrot": {
       "__type__": "cc.Quat",
       "w": 1,
       "x": 0,
       "y": 0,
       "z": 0
     },
-    "_scale": {
+    "_lscale": {
       "__type__": "cc.Vec3",
       "x": 1,
       "y": 1,
       "z": 1
+    },
+    "_euler": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
     }
   },
   {
@@ -1295,25 +1397,31 @@
     "_parent": {
       "__id__": 25
     },
-    "_position": {
+    "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
       "y": 0,
       "z": 0
     },
     "_prefab": null,
-    "_rotation": {
+    "_lrot": {
       "__type__": "cc.Quat",
       "w": 1,
       "x": 0,
       "y": 0,
       "z": 0
     },
-    "_scale": {
+    "_lscale": {
       "__type__": "cc.Vec3",
       "x": 1,
       "y": 1,
       "z": 1
+    },
+    "_euler": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
     }
   },
   {
