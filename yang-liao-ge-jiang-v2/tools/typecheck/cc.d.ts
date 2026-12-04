@@ -49,9 +49,11 @@ declare module 'cc' {
     }
     export class SpriteFrame {}
     // ---- 3D 几何体骨架用的声明（primitive-factory.ts）----
-    // 依据：Cocos Creator 3.8.6 引擎源码（cocos-engine v3.8.6，2026-12-04 核查），
-    // 见 primitive-factory.ts 文件头的核查记录。
-    // 注意：Mesh 没有 assignPrimitive()，不要把它加回来；建网格走
+    // 依据：Cocos Creator 3.8.6 引擎源码（cocos-engine v3.8.6，2026-12-04 核查，
+    // 2026-12-04 晚按 Windows 预览真实报错修正），见 primitive-factory.ts 文件头的核查记录。
+    // 注意：命名空间叫 primitives（复数），'cc' 里没有名叫 primitive（单数）的导出；
+    // 以前这里写成 primitive 是错的，tsc 照单全收、真机才报 undefined——不要再改回去。
+    // Mesh 没有 assignPrimitive()，不要把它加回来；建网格走
     // utils.MeshUtils.createMesh(geometry)。
     export interface IGeometry {
         positions: number[];
@@ -70,7 +72,7 @@ declare module 'cc' {
         initialize(options: { effectName?: string }): void;
         setProperty(name: string, value: unknown): void;
     }
-    export const primitive: {
+    export const primitives: {
         box(options: { width?: number; height?: number; length?: number }): IGeometry;
         sphere(radius?: number, options?: { segments?: number }): IGeometry;
         cylinder(radiusTop?: number, radiusBottom?: number, height?: number, options?: { radialSegments?: number; heightSegments?: number }): IGeometry;

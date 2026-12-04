@@ -78,17 +78,21 @@ class Component {
 }
 class Sprite extends Component { constructor() { super(); this.spriteFrame = null; } }
 class SpriteFrame {}
-class Mesh { assignPrimitive() {} }
+class Mesh {}
 class MeshRenderer extends Component { constructor() { super(); this.mesh = null; this.material = null; } }
 class Material { initialize() {} setProperty() {} }
-const primitive = {
+// 3.8.6 真实 API：几何体命名空间叫 primitives（复数），从 'cc' 导入。
+// 'cc' 里没有名叫 primitive（单数）的导出——以前 mock 提供 primitive 是错的，
+// 和真实引擎不一致，导致测试没拦住真机才报的 undefined 错误。mock 不提供 primitive，
+// 代码再写错名字时 mock 会和真实引擎一样报 undefined。
+const primitives = {
     box: () => ({}),
     sphere: () => ({}),
     cylinder: () => ({}),
     plane: () => ({}),
 };
 // 3.8.6 真实 API：建网格走 utils.MeshUtils.createMesh(IGeometry)。
-// （旧 mock 里的 Mesh.assignPrimitive 是不存在的 API，已随 primitive-factory 一并修正。）
+// （旧 mock 里的 Mesh.assignPrimitive 是不存在的 API，已删；真实 Mesh 没有这个方法。）
 const utils = {
     createMesh: (geo, out) => out || new Mesh(),
     MeshUtils: {
@@ -153,7 +157,7 @@ const _decorator = {
 
 module.exports = {
     Vec2, Vec3, Color, Node, Component, Sprite, SpriteFrame,
-    Mesh, MeshRenderer, Material, primitive, utils,
+    Mesh, MeshRenderer, Material, primitives, utils,
     Label, ProgressBar, Button, CCFloat, CCInteger, CCBoolean,
     input, Input, EventTouch, view, resources, tween, _decorator,
 };
