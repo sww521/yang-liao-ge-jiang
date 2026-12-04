@@ -127,6 +127,6 @@ npx tsc -p tools/typecheck/tsconfig.json --noEmit
 
 - 仓库：https://github.com/sww521/yang-liao-ge-jiang
 - 新目录：`yang-liao-ge-jiang-v2/`（与原工程并存，历史提交保留）
-- 提交：待填（提交后补 commit ID）
+- 提交：`d760591d`（完整 `d760591d75a7fb7257a2a9157f6763fdf81f9cf4`）——“重建第一阶段：工程底层重建（新目录 yang-liao-ge-jiang-v2，保留原工程）”
 - 文件清单：见提交 diff。核心为 `assets/scripts/`（18 个 .ts）+ `tools/`（typecheck + verify）+ `assets/docs/`（本报告 + `EDITOR-SETUP.md`）。
 - 完整 diff：见 GitHub 提交。
