@@ -45,6 +45,9 @@ const gameNode = new cc.Node('Game');
 const sheepNode = new cc.Node('Sheep');
 const levelRoot = new cc.Node('LevelRoot');
 const mainCamera = new cc.Node('MainCamera');
+// 真实场景里 MainCamera 节点上有 Camera 组件（CameraRig.onLoad 读它设背景色）；
+// 测试里也要挂上，否则 onLoad 的 clearColor 路径测不到。
+mainCamera.addComponent(cc.Camera);
 const canvas = new cc.Node('Canvas');
 const hudRoot = new cc.Node('HUD');
 hudRoot.parent = canvas;
@@ -96,6 +99,14 @@ check('EffectsView 挂到 Game 上', gameNode.getComponent(EffectsView) !== null
 check('CameraRig 挂到 MainCamera 上', mainCamera.getComponent(CameraRig) !== null);
 check('CameraRig.target 是 Sheep', mainCamera.getComponent(CameraRig)?.target === sheepNode);
 check('Sheep 有 3D 身体（Sheep3DBody）', sheepNode.getChildByName('Sheep3DBody') !== null);
+// 全景总览（临时验收）：相机应固定在关卡中心、拉远框住整关，背景为浅天蓝。
+const rig = mainCamera.getComponent(CameraRig);
+check('总览模式默认开启', rig?.overview === true);
+check('总览相机在 (480,1390,1400)', mainCamera.position.x === 480 && mainCamera.position.y === 1390 && mainCamera.position.z === 1400,
+    `pos=(${mainCamera.position.x},${mainCamera.position.y},${mainCamera.position.z})`);
+const cam = mainCamera.getComponent(cc.Camera);
+check('背景为浅天蓝', cam && cam.clearColor.r === 135 && cam.clearColor.g === 206 && cam.clearColor.b === 235,
+    `clearColor=(${cam?.clearColor.r},${cam?.clearColor.g},${cam?.clearColor.b})`);
 
 console.log('== 第一关几何体（FIRST_LEVEL） ==');
 const builtNames = levelRoot._children.map((c) => c.name);

@@ -79,6 +79,9 @@ class Component {
 class Sprite extends Component { constructor() { super(); this.spriteFrame = null; } }
 class SpriteFrame {}
 class Mesh {}
+class Camera extends Component {
+    constructor() { super(); this.clearColor = new Color(0, 0, 0, 255); }
+}
 // ---- 材质 / Effect 注册表（忠实模拟真实引擎 3.8.6 的行为）----
 // 真实引擎里 EffectAsset.get(name) 查静态注册表；只有被加载过的 effect 才在表里。
 // builtin-unlit 随引擎初始化注册（引擎自己的默认材质 Material.initDefault 就用它），
@@ -240,7 +243,7 @@ const _decorator = {
 
 module.exports = {
     Vec2, Vec3, Color, Node, Component, Sprite, SpriteFrame,
-    Mesh, MeshRenderer, Material, primitives, utils,
+    Mesh, MeshRenderer, Material, Camera, primitives, utils,
     Label, ProgressBar, Button, CCFloat, CCInteger, CCBoolean,
     input, Input, EventTouch, view, resources, tween, _decorator,
 };

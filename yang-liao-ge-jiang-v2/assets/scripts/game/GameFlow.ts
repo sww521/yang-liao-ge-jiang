@@ -13,7 +13,7 @@ import { FIRST_LEVEL } from '../core/first-level';
 import { chargeFeedback, computeReleaseInput } from '../core/game-state';
 import { SprintStepper, StepOutcome } from '../core/sprint-stepper';
 import { FixedStepRunner } from '../core/fixed-timestep';
-import { screenDragToLogicVector, ScreenSize, DEFAULT_SCREEN_SIZE } from '../core/screen-mapping';
+import { screenDragToLogicVector, ScreenSize, DEFAULT_SCREEN_SIZE, CameraParams, SCREEN_MAPPING } from '../core/screen-mapping';
 import { LevelDef, SheepType, WoolForm, GamePhase, Vec2 as CoreVec2 } from '../core/types';
 import { SheepView } from '../components/SheepView';
 import { LevelView } from '../components/LevelView';
@@ -133,6 +133,16 @@ export class GameFlow {
         return Math.max(CAMERA_X_MIN, Math.min(CAMERA_X_MAX, this.pos.x));
     }
 
+    /** 拖动换算用的相机参数（Y/Z/lookY）：有 CameraRig 就读它实际的位置，
+     * 总览/跟随两种模式都对；没有就用跟随镜头的默认值（与 SCREEN_MAPPING 一致）。
+     * 相机拉远到总览后必须传实际值，否则换算仍按 (560,560) 算，拖动方向和蓄力全错。 */
+    private currentCameraParams(): CameraParams {
+        if (this.camera) {
+            return { y: this.camera.cameraY, z: this.camera.cameraZ, lookY: this.camera.lookY };
+        }
+        return { y: SCREEN_MAPPING.cameraY, z: SCREEN_MAPPING.cameraZ, lookY: SCREEN_MAPPING.lookY };
+    }
+
     /** 读运行时真实可见尺寸（点坐标，与 getLocation() 同一坐标系） */
     private refreshScreenSize(): void {
         try {
@@ -157,7 +167,7 @@ export class GameFlow {
     private onTouchMove(event: EventTouch): void {
         if (!this.dragging || this.phase !== 'charge') return;
         const loc = event.getLocation();
-        const drag = screenDragToLogicVector(this.dragStart.x, this.dragStart.y, loc.x, loc.y, this.currentCameraX(), this.screenSize);
+        const drag = screenDragToLogicVector(this.dragStart.x, this.dragStart.y, loc.x, loc.y, this.currentCameraX(), this.screenSize, this.currentCameraParams());
         const pull = drag ? Math.hypot(drag.x, drag.y) : 0;
         const fb = chargeFeedback(pull, this.maxPull);
         this.power = fb.power;
@@ -177,7 +187,7 @@ export class GameFlow {
         // 松手蓄力按最终触摸坐标重算，不用最后一次 TOUCH_MOVE 留下的旧 power
         const release = computeReleaseInput(
             this.dragStart.x, this.dragStart.y, loc.x, loc.y,
-            this.currentCameraX(), this.screenSize, this.maxPull,
+            this.currentCameraX(), this.screenSize, this.maxPull, this.currentCameraParams(),
         );
         if (!release || release.launch.pullLength < 24 || release.feedback.power < 0.05) {
             this.phase = 'plan';

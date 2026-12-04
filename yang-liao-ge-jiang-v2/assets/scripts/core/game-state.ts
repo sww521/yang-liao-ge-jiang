@@ -6,7 +6,7 @@ import { LevelDef, SheepType, SprintResult, Vec2, WoolForm } from './types';
 import { chargePower, chargeStage, isRiskZone, starsForLaunches } from './physics';
 import { SprintStepper } from './sprint-stepper';
 import { FIXED_DT } from './fixed-timestep';
-import { screenDragToLaunch, ScreenSize } from './screen-mapping';
+import { screenDragToLaunch, ScreenSize, CameraParams } from './screen-mapping';
 import {
     EffectEvent, effectsFromSimEvents, landEffects, speedLinesFromTrail,
 } from './effects';
@@ -57,9 +57,9 @@ export interface ReleaseInput {
  */
 export function computeReleaseInput(
     startX: number, startY: number, endX: number, endY: number,
-    cameraX: number, screen: ScreenSize, maxPull = 260,
+    cameraX: number, screen: ScreenSize, maxPull = 260, camera?: CameraParams,
 ): ReleaseInput | null {
-    const launch = screenDragToLaunch(startX, startY, endX, endY, cameraX, screen);
+    const launch = screenDragToLaunch(startX, startY, endX, endY, cameraX, screen, camera);
     if (!launch) return null;
     return { launch, feedback: chargeFeedback(launch.pullLength, maxPull) };
 }

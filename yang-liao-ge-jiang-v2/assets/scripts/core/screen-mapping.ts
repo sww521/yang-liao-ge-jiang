@@ -54,6 +54,16 @@ export const SCREEN_MAPPING = {
     fovDeg: 50,
 } as const;
 
+/** 拖动换算用的相机参数（Y/Z/lookY）。
+ * 跟随镜头时用 SCREEN_MAPPING 的值；全景总览时由 GameFlow 从 CameraRig 传入
+ * 实际值（CameraRig.cameraY / cameraZ / lookY），否则换算会用错相机位置、
+ * 拖动方向和蓄力长度全错。cameraX 仍由各函数原有的 cameraX 参数传入。 */
+export interface CameraParams {
+    y: number;
+    z: number;
+    lookY: number;
+}
+
 interface CameraBasis {
     /** 相机位置 */
     cx: number;
@@ -75,8 +85,14 @@ interface CameraBasis {
     tanH: number;
 }
 
-function cameraBasis(cameraX: number, screen: ScreenSize): CameraBasis {
-    const { cameraY, cameraZ, lookY, fovDeg } = SCREEN_MAPPING;
+function cameraBasis(cameraX: number, screen: ScreenSize, camera?: CameraParams): CameraBasis {
+    // 相机 Y/Z/lookY：不传 camera 时用跟随镜头的 SCREEN_MAPPING（向后兼容，
+    // 扫测直接调映射函数时不传 camera，走的仍是跟随镜头的值）；GameFlow 会从
+    // CameraRig 传入实际值，总览/跟随两种模式都对。
+    const cameraY = camera?.y ?? SCREEN_MAPPING.cameraY;
+    const cameraZ = camera?.z ?? SCREEN_MAPPING.cameraZ;
+    const lookY = camera?.lookY ?? SCREEN_MAPPING.lookY;
+    const fovDeg = SCREEN_MAPPING.fovDeg;
     const { width: designWidth, height: designHeight } = screen;
     // 视线方向 = 目标 - 位置，再归一化（目标与相机同 X，视线方向与 camX 无关）
     const dx = 0;
@@ -109,8 +125,8 @@ function cameraBasis(cameraX: number, screen: ScreenSize): CameraBasis {
  * view.getVisibleSize() 的真实值。射线与平面平行或背向时返回 null
  * （屏幕上的点在相机后面，正常触摸不会出现）。
  */
-export function screenPointToLogic(screenX: number, screenY: number, cameraX: number, screen: ScreenSize = DEFAULT_SCREEN_SIZE): Vec2 | null {
-    const b = cameraBasis(cameraX, screen);
+export function screenPointToLogic(screenX: number, screenY: number, cameraX: number, screen: ScreenSize = DEFAULT_SCREEN_SIZE, camera?: CameraParams): Vec2 | null {
+    const b = cameraBasis(cameraX, screen, camera);
     const nx = (screenX / screen.width) * 2 - 1; // -1（左）.. 1（右）
     const ny = (screenY / screen.height) * 2 - 1; // -1（下）.. 1（上）
     // 射线方向 = 视线 + 右*tanH*nx + 上*tanV*ny（未归一化也没关系，求交点时约掉）
@@ -125,10 +141,10 @@ export function screenPointToLogic(screenX: number, screenY: number, cameraX: nu
 /** 屏幕拖动的逻辑位移（未归一化）；太短（< 1e-6）返回 null。 */
 export function screenDragToLogicVector(
     startX: number, startY: number, endX: number, endY: number, cameraX: number,
-    screen: ScreenSize = DEFAULT_SCREEN_SIZE,
+    screen: ScreenSize = DEFAULT_SCREEN_SIZE, camera?: CameraParams,
 ): Vec2 | null {
-    const p0 = screenPointToLogic(startX, startY, cameraX, screen);
-    const p1 = screenPointToLogic(endX, endY, cameraX, screen);
+    const p0 = screenPointToLogic(startX, startY, cameraX, screen, camera);
+    const p1 = screenPointToLogic(endX, endY, cameraX, screen, camera);
     if (!p0 || !p1) return null;
     const v = { x: p1.x - p0.x, y: p1.y - p0.y };
     if (Math.hypot(v.x, v.y) < 1e-6) return null;
@@ -141,9 +157,9 @@ export function screenDragToLogicVector(
  */
 export function screenDragToLogicDir(
     startX: number, startY: number, endX: number, endY: number, cameraX: number,
-    screen: ScreenSize = DEFAULT_SCREEN_SIZE,
+    screen: ScreenSize = DEFAULT_SCREEN_SIZE, camera?: CameraParams,
 ): Vec2 | null {
-    const v = screenDragToLogicVector(startX, startY, endX, endY, cameraX, screen);
+    const v = screenDragToLogicVector(startX, startY, endX, endY, cameraX, screen, camera);
     if (!v) return null;
     const len = Math.hypot(v.x, v.y);
     return { x: v.x / len, y: v.y / len };
@@ -163,9 +179,9 @@ export interface LaunchInput {
  */
 export function screenDragToLaunch(
     startX: number, startY: number, endX: number, endY: number, cameraX: number,
-    screen: ScreenSize = DEFAULT_SCREEN_SIZE,
+    screen: ScreenSize = DEFAULT_SCREEN_SIZE, camera?: CameraParams,
 ): LaunchInput | null {
-    const v = screenDragToLogicVector(startX, startY, endX, endY, cameraX, screen);
+    const v = screenDragToLogicVector(startX, startY, endX, endY, cameraX, screen, camera);
     if (!v) return null;
     const len = Math.hypot(v.x, v.y);
     return {

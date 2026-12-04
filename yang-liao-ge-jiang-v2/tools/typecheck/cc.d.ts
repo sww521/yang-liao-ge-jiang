@@ -68,6 +68,11 @@ declare module 'cc' {
         mesh: Mesh | null;
         material: Material | null;
     }
+    // ---- 相机（CameraRig 设背景色用）----
+    // 真实引擎：Camera 组件有 clearColor（Color）；Clear Flags 为 Solid Color 时生效。
+    export class Camera extends Component {
+        clearColor: Color;
+    }
     export class Material {
         // 真实签名见 cocos/asset/assets/material.ts 的 IMaterialInfo：
         // { effectAsset?, effectName?, technique?, defines?, states? }。
