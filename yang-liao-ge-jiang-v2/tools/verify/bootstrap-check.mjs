@@ -133,6 +133,9 @@ fireTouch('touch-move', 100, 640);
 const powerAfterDrag = chargeBar.getComponent(cc.ProgressBar).progress;
 check('拖动后蓄力条 > 0', powerAfterDrag > 0, `power=${powerAfterDrag}`);
 fireTouch('touch-end', 100, 640);
+// 松手后文字不重叠：冲刺开始时旧的蓄力档位文字应已清掉，只剩结果文字“冲啊！”
+check('松手后蓄力文字已清掉', chargeLabel.getComponent(cc.Label).string === '', `charge=${chargeLabel.getComponent(cc.Label).string}`);
+check('松手后结果显示“冲啊！”', resultLabel.getComponent(cc.Label).string === '冲啊！', `result=${resultLabel.getComponent(cc.Label).string}`);
 // 跑满 700 帧（> 6 秒最大冲刺时长），冲刺一定分出胜负
 for (let i = 0; i < 700; i++) bootstrap.update(1 / 60);
 const resultAfterSprint = resultLabel.getComponent(cc.Label).string;

@@ -105,17 +105,33 @@ export class HudView extends Component {
             const stageText = fb.stage === 'light' ? '轻拉' : fb.stage === 'medium' ? '中拉' : '重拉';
             this.chargeLabel.string = fb.risk ? `${stageText}！高风险区` : stageText;
         }
+        // 诊断日志（临时，定位拖动蓄力失效）：确认 HUD 是否收到蓄力数值、条和文字是否被赋值。
+        console.log('[DIAG] showCharge power=%s stage=%s risk=%s bar=%s label=%s',
+            fb.power.toFixed(3), fb.stage, fb.risk,
+            this.chargeBar ? this.chargeBar.progress.toFixed(3) : 'null',
+            this.chargeLabel ? JSON.stringify(this.chargeLabel.string) : 'null');
+    }
+
+    /** 清空蓄力显示（冲刺/胜负时调）：蓄力阶段已结束，旧的档位文字（“中拉”“重拉”）
+     * 不能留在屏幕上和结果文字（“冲啊！”“过关啦！”）同时出现——松手后文字重叠
+     * 的根因之一就是这里没清。蓄力条一并归零。 */
+    private clearChargeDisplay(): void {
+        if (this.chargeBar) this.chargeBar.progress = 0;
+        if (this.chargeLabel) this.chargeLabel.string = '';
     }
 
     public showSprint(): void {
+        this.clearChargeDisplay();
         if (this.resultLabel) this.resultLabel.string = '冲啊！';
     }
 
     public showWin(stars: number): void {
+        this.clearChargeDisplay();
         if (this.resultLabel) this.resultLabel.string = `过关啦！${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`;
     }
 
     public showLose(reason: string): void {
+        this.clearChargeDisplay();
         if (this.resultLabel) this.resultLabel.string = `翻车啦！${reason}`;
     }
 }

@@ -84,6 +84,10 @@ export class GameFlow {
         input.on(Input.EventType.TOUCH_MOVE, this.onTouchMove, this);
         input.on(Input.EventType.TOUCH_END, this.onTouchEnd, this);
         input.on(Input.EventType.TOUCH_CANCEL, this.onTouchCancel, this);
+        // 诊断日志（临时，定位拖动蓄力失效）：确认输入订阅已挂上、相机参数正确。
+        const cp0 = this.currentCameraParams();
+        console.log('[DIAG] GameFlow.start: input subscribed, phase=%s cameraX=%s cameraY=%s cameraZ=%s lookY=%s overview=%s',
+            this.phase, this.currentCameraX(), cp0.y, cp0.z, cp0.lookY, this.camera ? this.camera.overview : 'null');
     }
 
     /** 停止：取消输入订阅。由 GameBootstrap.onDestroy 调。 */
@@ -156,16 +160,26 @@ export class GameFlow {
     }
 
     private onTouchStart(event: EventTouch): void {
-        if (this.phase !== 'observe' && this.phase !== 'plan') return;
+        if (this.phase !== 'observe' && this.phase !== 'plan') {
+            console.log('[DIAG] touch-start ignored: phase=%s (need observe/plan)', this.phase);
+            return;
+        }
         this.refreshScreenSize();
         const loc = event.getLocation();
         this.dragStart.set(loc.x, loc.y);
         this.dragging = true;
         this.phase = 'charge';
+        const cp = this.currentCameraParams();
+        console.log('[DIAG] touch-start loc=(%s,%s) screen=(%sx%s) cameraX=%s cameraY=%s cameraZ=%s lookY=%s -> phase=charge',
+            loc.x.toFixed(1), loc.y.toFixed(1), this.screenSize.width, this.screenSize.height,
+            this.currentCameraX(), cp.y, cp.z, cp.lookY);
     }
 
     private onTouchMove(event: EventTouch): void {
-        if (!this.dragging || this.phase !== 'charge') return;
+        if (!this.dragging || this.phase !== 'charge') {
+            console.log('[DIAG] touch-move ignored: dragging=%s phase=%s', this.dragging, this.phase);
+            return;
+        }
         const loc = event.getLocation();
         const drag = screenDragToLogicVector(this.dragStart.x, this.dragStart.y, loc.x, loc.y, this.currentCameraX(), this.screenSize, this.currentCameraParams());
         const pull = drag ? Math.hypot(drag.x, drag.y) : 0;
@@ -173,6 +187,10 @@ export class GameFlow {
         this.power = fb.power;
         this.sheep.applyCharge(fb);
         this.hud.showCharge(fb);
+        console.log('[DIAG] touch-move loc=(%s,%s) drag=%s pull=%s power=%s stage=%s',
+            loc.x.toFixed(1), loc.y.toFixed(1),
+            drag ? `(${drag.x.toFixed(1)},${drag.y.toFixed(1)})` : 'null',
+            pull.toFixed(1), fb.power.toFixed(3), fb.stage);
         if (fb.risk && !this.riskWarned) {
             this.riskWarned = true;
             this.sheep.onWoolPuff();
@@ -181,7 +199,10 @@ export class GameFlow {
     }
 
     private onTouchEnd(event: EventTouch): void {
-        if (!this.dragging || this.phase !== 'charge') return;
+        if (!this.dragging || this.phase !== 'charge') {
+            console.log('[DIAG] touch-end ignored: dragging=%s phase=%s', this.dragging, this.phase);
+            return;
+        }
         this.dragging = false;
         const loc = event.getLocation();
         // 松手蓄力按最终触摸坐标重算，不用最后一次 TOUCH_MOVE 留下的旧 power
@@ -189,6 +210,9 @@ export class GameFlow {
             this.dragStart.x, this.dragStart.y, loc.x, loc.y,
             this.currentCameraX(), this.screenSize, this.maxPull, this.currentCameraParams(),
         );
+        console.log('[DIAG] touch-end loc=(%s,%s) release=%s',
+            loc.x.toFixed(1), loc.y.toFixed(1),
+            release ? `pull=${release.launch.pullLength.toFixed(1)} power=${release.feedback.power.toFixed(3)} stage=${release.feedback.stage}` : 'null');
         if (!release || release.launch.pullLength < 24 || release.feedback.power < 0.05) {
             this.phase = 'plan';
             this.power = 0;
