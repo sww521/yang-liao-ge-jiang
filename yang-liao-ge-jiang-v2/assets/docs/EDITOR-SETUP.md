@@ -70,7 +70,7 @@ level1-first-stubborn
 │       ├── WoolLabel         ← Label + UITransform（位置 520, 320；字号 24）
 │       ├── ResultLabel       ← Label + UITransform（位置 0, 180；字号 32；UITransform 尺寸改 400×50，见下注）
 │       ├── RetryButton       ← Button + UITransform + 子节点 Label“重试”（位置 0, 80）
-│       └── PauseButton       ← 空节点 + UITransform + 子节点 Label“暂停”（位置 280, 320）
+│       └── PauseButton       ← 空节点 + UITransform + 子节点 Label“暂停”（位置 -520, 320）
 ```
 
 ### MainCamera 旋转 -42° 的推导（已核实，不用改成 +42°）
@@ -113,15 +113,15 @@ level1-first-stubborn
 
 - 每个 HUD 子节点都要有 **UITransform**（尺寸和锚点 (0.5, 0.5)）。从编辑器“创建 UI 节点”菜单建的会自动带上；如果是先建空节点再手动加 Label / ProgressBar / Button，记得补一个 UITransform，否则尺寸和锚点不对，位置会跑偏。
 - HUD 各子节点的位置是设计分辨率 1280×720 下、相对屏幕中心的坐标，锚点 (0.5, 0.5)。可见区上沿 +360、下沿 -360、左沿 -640、右沿 +640；Y 超出 ±360 或 X 超出 ±640 的节点直接出屏看不见（2026-12-05 实测：按竖屏 Y 值布的 7 个节点全出屏，只剩中央的 ResultLabel）。位置按上面那张表填，填完点 ▶ 确认 8 个都在屏内。
-- **TeachingLabel 字号**：教学句约 36 字，字号 40 时约 1440 宽、超出 1280 屏宽两端被裁，改成 **28**（约 1008 宽，居中正好放下）；UITransform 尺寸顺手改成 1000×50。
-- **ResultLabel 尺寸**：实测它的 UITransform 是 0×50（宽为 0），字虽能显示但框是坏的，改成 **400×50**（“过关啦！★★★”7 字、字号 32 约 224 宽，400 够放）。
+- **TeachingLabel 字号**：教学句约 36 字，字号 40 时约 1440 宽、超出 1280 屏宽两端被裁，改成 **28**（约 1008 宽，居中正好放下）。Label 的 Content Size 是跟着文字自动变的，编辑器里不让手填，只改字号就行，不用管尺寸。
+- **ResultLabel 尺寸**：实测它的 UITransform 是 0×50（宽为 0），是因为编辑器里 string 为空；Content Size 跟着文字自动变、编辑器不让手填，运行时有文字后会自动撑开，Overflow 是 NONE 所以框宽不影响显示，**不用改尺寸**。
 - `PauseButton` 目前只有外观（暂停逻辑未做），先摆上占位。
 - 地面、木箱、弹簧、旗子**不用在编辑器里建**——`LevelView.build()` 在运行时按 `FIRST_LEVEL` 数据用几何体生成。编辑器里看不到它们是正常的，点 ▶ 运行才能看到。第一关实际生成 7 个几何体（见 §二末尾的清单）。
 - 羊的 3D 身体（奶白球体）也是运行时 `SheepView` 生成的，编辑器里 Sheep 节点是空的，正常。`SheepView` 的 `sprite` / `fluffyFrame` / `hornedFrame` / `coolFrame` 四个属性都可以空着（灰盒阶段用球体，不用立绘）。
 
 ### 第一关运行时生成的几何体（核对用，点 ▶ 后应该看到这些）
 
-`LevelView.build(FIRST_LEVEL)` 生成 7 个节点，每个都有 Mesh（`utils.MeshUtils.createMesh`）+ 材质（`builtin-standard` + `mainColor`）+ 颜色，全部在 Default 层，MainCamera 看得见：
+`LevelView.build(FIRST_LEVEL)` 生成 7 个节点，每个都有 Mesh（`utils.MeshUtils.createMesh`）+ 材质（`builtin-unlit` + `defines: { USE_COLOR: true }` + `mainColor`，不受光照影响）+ 颜色，全部在 Default 层，MainCamera 看得见：
 
 | 节点 | 形状 | 尺寸 | 颜色 | 中心位置 |
 |---|---|---|---|---|
@@ -135,7 +135,7 @@ level1-first-stubborn
 
 另有羊身：`SheepView` 在 Sheep 节点下生成 `Sheep3DBody`，球体半径 34、奶白 (250,244,230)，球心 (0, 34, 0)，球底贴地面。
 
-**灯光是可见的前提**：`builtin-standard` 是受光材质，没有光就是黑的。`MainLight`（DirectionalLight，绕 X 约 -50°）必须建、必须启用，缺了它几何体全黑。角度只影响明暗，不影响能不能看见，-50° 与旧场景一致，直接用。
+**灯光不是可见的前提**：灰盒几何体用的是 `builtin-unlit`（不受光照影响的材质），没有光也照常显示颜色。`MainLight`（DirectionalLight，绕 X 约 -50°）留在场景里备用，不影响灰盒可见；以后换成受光材质（`builtin-standard`）时才需要它。
 
 ---
 
@@ -169,7 +169,7 @@ level1-first-stubborn
 2. `Game` 节点上 `GameBootstrap` 的四个框是不是都填了？缺一个会在 Console 报 `[GameBootstrap] 缺 xxx`。
 3. `MainCamera` 的位置是不是 (480, 560, 560)、旋转绕 X 约 -42°？相机落在原点 (0,0,0) 会什么都看不到。
 4. **HUD 不显示**：先查 `UICamera` 在不在、Projection 是不是 Orthographic、Priority 是不是 1、Visibility 是不是只勾了 UI_2D、Clear Flags 是不是 Depth Only；再查 Canvas 的 Camera 栏有没有拖 UICamera；最后查 Canvas / HUD / 8 个子节点的 Layer 是不是 UI_2D。MainCamera 默认不拍 UI_2D，缺 UICamera HUD 一定不显示。
-5. **3D 关卡不显示、HUD 正常**：查 MainCamera 的 Visibility 有没有含 Default、3D 节点的 Layer 是不是 Default、MainLight 在不在（没灯全黑）。
+5. **3D 关卡不显示、HUD 正常**：查 MainCamera 的 Visibility 有没有含 Default、3D 节点的 Layer 是不是 Default。灰盒用 `builtin-unlit`，没灯也不会黑，别往灯上查。
 6. `Canvas` 的 Design Resolution 是不是 1280×720、Fit Height/Fit Width 是否勾上？（是横屏 1280×720，不是竖屏 720×1280。）
 7. HUD 子节点的名字是不是与 §二 一字不差？名字错了对应块不显示（Console 有 `[HudView] HUD 下缺子节点 xxx` 的 warning）。`RetryButton` 没反应先查它有没有 Button 组件（缺了不报错，只是不响应）。
 
