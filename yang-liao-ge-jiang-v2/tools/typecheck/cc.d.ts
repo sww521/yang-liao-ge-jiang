@@ -25,6 +25,7 @@ declare module 'cc' {
         constructor(name?: string);
         name: string;
         parent: Node | null;
+        active: boolean;
         /** 子节点数组（真实引擎的公开 API；诊断日志用它数 LevelRoot 的子节点） */
         readonly children: Node[];
         position: Vec3;
@@ -113,6 +114,10 @@ declare module 'cc' {
         static EventType: { CLICK: string };
         node: Node;
     }
+    export class UITransform extends Component {
+        contentSize: { width: number; height: number };
+        anchorPoint: { x: number; y: number };
+    }
     export const input: {
         on(type: string, callback: (...args: any[]) => void, target?: unknown): void;
         off(type: string, callback: (...args: any[]) => void, target?: unknown): void;
@@ -133,6 +138,7 @@ declare module 'cc' {
         getVisibleSize(): { width: number; height: number };
         getVisibleOrigin(): { x: number; y: number };
         getFrameSize(): { width: number; height: number };
+        getDesignResolutionSize(): { width: number; height: number };
     };
     export const Input: {
         EventType: {

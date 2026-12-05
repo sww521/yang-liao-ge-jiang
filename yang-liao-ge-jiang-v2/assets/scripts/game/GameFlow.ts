@@ -112,6 +112,9 @@ export class GameFlow {
         this.riskWarned = false;
         this.levelView.build(this.level);
         this.hud.showLevel(this.level);
+        // 羊毛状态也要同步：之前只在换毛时才写 WoolLabel，开局和重试后它一直显示
+        // 编辑器里的占位文字（或空）。开局羊毛恒为当前 this.wool（默认蓬松）。
+        this.hud.showWool(this.wool);
         this.syncSheepNode();
         this.camera?.snap();
     }

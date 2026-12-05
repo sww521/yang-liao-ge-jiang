@@ -35,6 +35,11 @@ class Node {
         this._children = [];
         this._handlers = {};
         this._parent = null;
+        // 真实引擎里每个节点天生带一个 UITransform；桩也默认挂一个，
+        // 否则 HudView 的布局诊断读不到 contentSize/anchorPoint。
+        const ut = new UITransform();
+        ut.node = this;
+        this._comps.set(UITransform, ut);
     }
     get parent() { return this._parent; }
     /** 子节点数组（真实引擎的公开 API；LevelView.build 的诊断日志用它计数） */
@@ -191,6 +196,13 @@ class ProgressBar extends Component { constructor() { super(); this.progress = 0
 class Button extends Component {
     constructor() { super(); this.interactable = true; this.transition = 0; }
 }
+class UITransform extends Component {
+    constructor() {
+        super();
+        this.contentSize = { width: 100, height: 100 };
+        this.anchorPoint = { x: 0.5, y: 0.5 };
+    }
+}
 Button.EventType = { CLICK: 'click' };
 class CCFloat {}
 class CCInteger {}
@@ -217,6 +229,7 @@ const view = {
     getVisibleSize: () => ({ width: 720, height: 1280 }),
     getVisibleOrigin: () => ({ x: 0, y: 0 }),
     getFrameSize: () => ({ width: 720, height: 1280 }),
+    getDesignResolutionSize: () => ({ width: 720, height: 1280 }),
 };
 const resourceLoads = [];
 const resources = {
@@ -244,6 +257,6 @@ const _decorator = {
 module.exports = {
     Vec2, Vec3, Color, Node, Component, Sprite, SpriteFrame,
     Mesh, MeshRenderer, Material, Camera, primitives, utils,
-    Label, ProgressBar, Button, CCFloat, CCInteger, CCBoolean,
+    Label, ProgressBar, Button, UITransform, CCFloat, CCInteger, CCBoolean,
     input, Input, EventTouch, view, resources, tween, _decorator,
 };

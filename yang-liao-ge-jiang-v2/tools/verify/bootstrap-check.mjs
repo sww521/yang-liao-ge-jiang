@@ -120,6 +120,7 @@ check('羊在出生点 (120,60)', sheepNode.position.x === 120 && sheepNode.posi
 console.log('== HUD 文案 ==');
 check('关卡名显示', levelLabel.getComponent(cc.Label).string.includes('第一次犟起来'));
 check('教学提示显示', teachingLabel.getComponent(cc.Label).string.includes('按住蓬松羊'));
+check('开局羊毛状态已同步', woolLabel.getComponent(cc.Label).string === '羊毛：蓬松', `wool=${woolLabel.getComponent(cc.Label).string}`);
 check('蓄力条初始为 0', chargeBar.getComponent(cc.ProgressBar).progress === 0);
 
 // ---- 模拟一次拖动 + 松手冲刺 ----
